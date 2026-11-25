@@ -142,6 +142,9 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .data-table .text-left { text-align: left; }
 .data-table .text-right { text-align: right; }
 .data-table tfoot td { background: var(--card); font-weight: 600; }
+/* スケジュール表: 日付の境目を太線、同じ日の行どうしは細線のまま (日付順の時のみ) */
+.schedule-table tr.date-group-start td { border-top: 2px solid var(--text3); }
+.schedule-table td.date-cont { color: var(--text3); font-weight: 400 !important; }
 
 .row-muted td { opacity: 0.45; }
 
@@ -1543,9 +1546,13 @@ function renderSchedule() {
             }
             if (scheduleFilterTeacher && !(s.teachers && s.teachers.includes(scheduleFilterTeacher)) && s.mainTeacher !== scheduleFilterTeacher) return false;
             return true;
-          }).map((s) => {
+          }).map((s, i, arr) => {
             const origIdx = d.schedule.indexOf(s);
             const isPast = s.date < today;
+            // 日付順の時だけ、日付が変わる行に太い区切り線 / 同じ日の2行目以降は日付を薄く
+            const byDate = scheduleSortState.column === 'date';
+            const dateStart = byDate && i > 0 && arr[i - 1].date !== s.date ? ' date-group-start' : '';
+            const dateCont = byDate && i > 0 && arr[i - 1].date === s.date ? ' date-cont' : '';
             const confirm = s.instConfirm || {};
             const confirmedCount = s.assigned ? s.assigned.filter(n => confirm[n] === 'OK').length : 0;
             const assigned = s.assigned ? s.assigned.length : 0;
@@ -1568,8 +1575,8 @@ function renderSchedule() {
               : '';
             const teacherNames = s.teachers && s.teachers.length > 0 ? s.teachers.join(', ') : '';
             const dateShort = s.date.slice(5);
-            return `<tr class="${muted} clickable-row" onclick="openScheduleModal(${origIdx})" style="cursor:pointer;${isPast ? 'opacity:0.4;' : ''}">
-              <td class="text-left" style="white-space:nowrap;font-weight:500;">${dateShort}(${s.dow})</td>
+            return `<tr class="${muted} clickable-row${dateStart}" onclick="openScheduleModal(${origIdx})" style="cursor:pointer;${isPast ? 'opacity:0.4;' : ''}">
+              <td class="text-left${dateCont}" style="white-space:nowrap;font-weight:500;">${dateShort}(${s.dow})</td>
               <td style="white-space:nowrap;">${s.start}-${s.end}</td>
               <td class="text-left">${s.company}</td>
               <td>${s.content || ''}</td>
