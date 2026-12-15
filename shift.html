@@ -533,6 +533,86 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .modal-inst-available:hover { border-color: var(--blue); background: rgba(88,166,255,0.1); }
 .modal-inst-available.is-assigned { border-color: var(--green); background: rgba(63,185,80,0.15); }
 
+/* ── 候補パネル (スケジュール表の「インストラクター」欄 / 予定の詳細) ── */
+.schedule-table td.cand-cell { padding: 4px 6px; }
+.cand-cell-btn {
+  display: block; width: 100%; min-height: 30px; padding: 4px 8px; text-align: left;
+  background: transparent; border: 1px solid transparent; border-radius: 6px;
+  color: inherit; font: inherit; line-height: 1.5; cursor: pointer;
+}
+.cand-cell-btn:hover, .cand-cell-btn:focus-visible { border-color: var(--blue); background: rgba(88,166,255,0.1); outline: none; }
+.cand-cell-add {
+  display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 4px; white-space: nowrap;
+  background: rgba(63,185,80,0.15); color: var(--green); border: 1px dashed var(--green); font-size: 11px; font-weight: 500;
+}
+.cand-cell-btn > .cand-cell-add:first-child { margin-left: 0; }
+.schedule-table tr.cand-active-row td { background: rgba(88,166,255,0.16) !important; }
+.cand-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 1050; background: rgba(0,0,0,0.3); display: flex; justify-content: flex-end; }
+.cand-pop {
+  width: min(600px, 100vw); height: 100%; display: flex; flex-direction: column;
+  background: var(--card); border-left: 1px solid var(--border); box-shadow: -8px 0 32px rgba(0,0,0,0.45);
+}
+.cand-pop-head { display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; padding: 16px 16px 10px; border-bottom: 1px solid var(--border-light); }
+.cand-pop-title { font-size: 15px; font-weight: 700; color: var(--text); line-height: 1.4; }
+.cand-pop-sub { font-size: 12px; color: var(--text2); line-height: 1.6; margin-top: 2px; }
+.cand-pop .cand-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.cand-pop .cand-summary { padding: 10px 16px 0; }
+.cand-pop .cand-msg { margin: 8px 16px 0; }
+.cand-pop .cand-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 12px; }
+.cand-pop .cand-foot { padding: 10px 16px 14px; border-top: 1px solid var(--border-light); }
+.cand-summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--text2); }
+.cand-chip { padding: 1px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; background: var(--border-light); color: var(--text2); }
+.cand-chip-ng { background: rgba(248,81,73,0.15); color: var(--red); }
+.cand-chip-ok { background: rgba(63,185,80,0.15); color: var(--green); }
+.cand-msg { padding: 6px 10px; border-radius: 6px; font-size: 12px; line-height: 1.5; background: rgba(240,136,62,0.14); color: var(--orange); border: 1px solid rgba(240,136,62,0.4); }
+.cand-list { display: flex; flex-direction: column; gap: 4px; }
+.cand-group-label { font-size: 11px; font-weight: 600; color: var(--text3); letter-spacing: 0.05em; padding: 10px 2px 2px; }
+.cand-empty { font-size: 12px; color: var(--text3); padding: 8px 2px; line-height: 1.6; }
+.cand-row {
+  display: grid; grid-template-columns: 84px 82px 124px 1fr; align-items: center; gap: 4px 10px;
+  width: 100%; min-height: 38px; padding: 6px 10px; text-align: left;
+  background: var(--bg); border: 1px solid var(--border-light); border-radius: 6px;
+  color: var(--text); font: inherit; font-size: 12px; line-height: 1.45; cursor: pointer; transition: border-color 0.15s, background 0.15s;
+}
+.cand-row:hover:not([disabled]), .cand-row:focus-visible { border-color: var(--blue); background: rgba(88,166,255,0.12); outline: none; }
+.cand-row.is-assigned { border-color: var(--green); background: rgba(63,185,80,0.12); }
+.cand-row.is-assigned:hover, .cand-row.is-assigned:focus-visible { border-color: var(--red); background: rgba(248,81,73,0.1); }
+.cand-row.is-no { opacity: 0.72; }
+.cand-row[disabled] { opacity: 0.45; cursor: not-allowed; }
+.cand-name { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cand-row.is-assigned .cand-name::before { content: '✓ '; color: var(--green); }
+.cand-row .avail-cell { display: inline-flex; min-width: 0; height: 22px; padding: 0 6px; margin: 0; font-size: 10px; cursor: inherit; justify-self: start; }
+.cand-row .avail-cell:hover { transform: none; box-shadow: none; }
+.cand-row .avail-cell .avail-sub { display: inline; margin: 0 0 0 4px; }
+.cand-count { color: var(--text2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cand-count-sub { display: block; font-size: 10px; color: var(--text3); }
+.cand-detail { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 11px; color: var(--text3); }
+.cand-detail .cand-reason { color: var(--red); font-weight: 600; }
+.cand-detail .cand-note { color: var(--yellow); }
+.cand-detail .cand-warn { color: var(--orange); font-weight: 600; }
+.cand-detail .cand-same { color: var(--text2); }
+.cand-detail .cand-st-ok { color: var(--green); font-weight: 600; }
+.cand-detail .cand-st-wait { color: var(--yellow); font-weight: 600; }
+.cand-detail .cand-st-yet { color: var(--text2); font-weight: 600; }
+.cand-detail .cand-st-ng { color: var(--red); font-weight: 600; }
+.cand-no { margin-top: 6px; }
+.cand-no > summary { min-height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 2px; cursor: pointer; font-size: 11px; font-weight: 600; color: var(--text3); letter-spacing: 0.05em; border-radius: 6px; }
+.cand-no > summary:focus-visible { outline: 1px solid var(--blue); }
+.cand-no[open] > summary { margin-bottom: 4px; }
+.cand-no .cand-row + .cand-row { margin-top: 4px; }
+.cand-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cand-btn {
+  min-height: 34px; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--card); color: var(--text); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
+}
+.cand-btn:hover, .cand-btn:focus-visible { border-color: var(--blue); color: var(--blue); outline: none; }
+.cand-btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
+.cand-btn.primary:hover, .cand-btn.primary:focus-visible { color: #fff; box-shadow: 0 0 0 2px rgba(88,166,255,0.4); }
+.cand-keys { margin-left: auto; font-size: 10px; color: var(--text3); }
+.cand-inline { margin: 12px 0 4px; padding: 12px; border: 1px solid var(--border-light); border-radius: var(--radius); background: rgba(127,127,127,0.04); line-height: 1.5; }
+.cand-inline-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+.cand-inline .cand-foot { margin-top: 10px; }
+
 /* Clickable rows */
 .data-table tbody tr.clickable-row { cursor: pointer; }
 .data-table tbody tr.clickable-row:hover td { background: var(--card-hover); }
@@ -633,12 +713,26 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
   }
   /* 主担当(7) は非表示 */
   .schedule-table td:nth-child(7) { display: none !important; }
-  /* インストラクター一覧(12) はrow5末尾に追加、視覚軽く */
-  .schedule-table td:nth-child(12):not(:empty) {
-    order: 40; width: 100%; font-size: 11px; color: var(--text3); margin-top: 2px;
+  /* インストラクター一覧(12) はrow5末尾に追加。タップで候補パネルを開くので押しやすい高さにする */
+  .schedule-table td:nth-child(12) { order: 40; width: 100%; max-width: none !important; margin-top: 4px; }
+  .schedule-table td.cand-cell.is-blank { display: none !important; }
+  .schedule-table td.cand-cell .cand-cell-btn {
+    min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px;
+    padding: 6px 10px; border-color: rgba(127,127,127,0.25); font-size: 12px;
   }
-  .schedule-table td:nth-child(12):not(:empty)::before { content: '['; color: var(--text3); }
-  .schedule-table td:nth-child(12):not(:empty)::after { content: ']'; color: var(--text3); }
+  /* ── 候補パネル: 画面下からせり上がる (ボトムナビより手前) ── */
+  .cand-overlay { z-index: 10000; align-items: flex-end; }
+  .cand-pop {
+    width: 100%; height: auto; max-height: 84vh; border-left: none; border-top: 1px solid var(--border);
+    border-radius: 12px 12px 0 0; box-shadow: 0 -8px 32px rgba(0,0,0,0.45); padding-bottom: env(safe-area-inset-bottom);
+  }
+  .cand-row { grid-template-columns: minmax(0, 1fr) auto auto; min-height: 48px; padding: 8px 10px; }
+  .cand-row .cand-detail { grid-column: 1 / -1; }
+  .cand-count-sub { display: inline; margin-left: 4px; }
+  .cand-btn { min-height: 44px; }
+  .cand-no > summary { min-height: 44px; }
+  .cand-keys, .cand-key-hint { display: none; }
+  .cand-inline { padding: 10px 8px; }
   /* ── 他タブのテーブルは横スクロール ── */
   #tab-avail-content, #tab-contact-content, #tab-placement-content, #tab-suggest-content {
     overflow-x: auto; -webkit-overflow-scrolling: touch;
@@ -1565,6 +1659,21 @@ function toggleSort(col) {
   renderSchedule();
 }
 
+// スケジュール表に今出ている行 (並び順 + 絞り込み済み)。表の描画と「次の未配置へ」の両方が使う
+function getVisibleSchedule() {
+  const today = getTodayStr();
+  return getSortedSchedule().filter(s => {
+    if (scheduleFilterFuture && s.date < today) return false;
+    if (scheduleFilterDeficit) {
+      const c = s.instConfirm || {};
+      const confirmed = s.assigned ? s.assigned.filter(n => c[n] === 'OK').length : 0;
+      if (s.instNeeded === 0 || confirmed >= s.instNeeded) return false;
+    }
+    if (scheduleFilterTeacher && !(s.teachers && s.teachers.includes(scheduleFilterTeacher)) && s.mainTeacher !== scheduleFilterTeacher) return false;
+    return true;
+  });
+}
+
 function renderConfirmStatus(s) {
   if (!s.assigned || s.assigned.length === 0) return '';
   const confirm = s.instConfirm || {};
@@ -1606,8 +1715,6 @@ function renderSchedule() {
     return s + (r.assigned ? r.assigned.filter(n => c[n] === 'OK').length : 0);
   }, 0);
 
-  const sorted = getSortedSchedule();
-
   panel.innerHTML = `
     <div class="section">
       <div class="legend" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
@@ -1648,16 +1755,7 @@ function renderSchedule() {
           </tr>
         </thead>
         <tbody>
-          ${sorted.filter(s => {
-            if (scheduleFilterFuture && s.date < today) return false;
-            if (scheduleFilterDeficit) {
-              const c = s.instConfirm || {};
-              const confirmed = s.assigned ? s.assigned.filter(n => c[n] === 'OK').length : 0;
-              if (s.instNeeded === 0 || confirmed >= s.instNeeded) return false;
-            }
-            if (scheduleFilterTeacher && !(s.teachers && s.teachers.includes(scheduleFilterTeacher)) && s.mainTeacher !== scheduleFilterTeacher) return false;
-            return true;
-          }).map((s, i, arr) => {
+          ${getVisibleSchedule().map((s, i, arr) => {
             const origIdx = d.schedule.indexOf(s);
             const isPast = s.date < today;
             // 日付順の時だけ、日付が変わる行に太い区切り線 / 同じ日の2行目以降は日付を薄く
@@ -1686,7 +1784,12 @@ function renderSchedule() {
               : '';
             const teacherNames = formatTeachers(s);
             const dateShort = s.date.slice(5);
-            return `<tr class="${muted} clickable-row${dateStart}" onclick="openScheduleModal(${origIdx})" style="cursor:pointer;${isPast ? 'opacity:0.4;' : ''}">
+            // インストラクター欄: クリックで候補パネル。まだ人数が足りない枠には「+ 選ぶ」を出す
+            const needMore = (s.instNeeded || 0) > candActiveAssigned(s).length;
+            const candCellInner = assignedColored + (needMore ? '<span class="cand-cell-add">+ 選ぶ</span>' : '');
+            const candBlank = candCellInner === '' ? ' is-blank' : '';
+            const candActive = candPop && candPop.schedIdx === origIdx ? ' cand-active-row' : '';
+            return `<tr class="${muted} clickable-row${dateStart}${candActive}" data-idx="${origIdx}" onclick="openScheduleModal(${origIdx})" style="cursor:pointer;${isPast ? 'opacity:0.4;' : ''}">
               <td class="text-left${dateCont}" style="white-space:nowrap;font-weight:500;">${dateShort}(${s.dow})</td>
               <td style="white-space:nowrap;">${s.start}-${s.end}</td>
               <td class="text-left">${s.company}</td>
@@ -1698,7 +1801,7 @@ function renderSchedule() {
               <td>${rankBadge}</td>
               <td><input type="number" class="editable-inst-needed" value="${s.instNeeded}" min="0" onblur="updateInstNeeded(${origIdx}, this.value)" onkeydown="if(event.key==='Enter')this.blur()" onclick="event.stopPropagation()"></td>
               <td>${confirmedCount}${confirmedCount !== assigned ? '<span style="color:var(--text3);font-size:10px;">/' + assigned + '</span>' : ''}</td>
-              <td class="text-left" style="max-width:160px;line-height:1.5;">${assignedColored}</td>
+              <td class="text-left cand-cell${candBlank}" style="max-width:200px;" onclick="event.stopPropagation();openCandPopover(${origIdx})"><button type="button" class="cand-cell-btn" title="クリックで候補から選ぶ" aria-label="${escapeAttr(dateShort + ' ' + s.company)} のインストラクター候補を開く">${candCellInner || '&nbsp;'}</button></td>
               <td style="white-space:nowrap;">${renderConfirmStatus(s)}</td>
               <td class="${diffClass}">${diffText}</td>
             </tr>`;
@@ -1794,32 +1897,85 @@ function invalidateSessionIndexCache() {
     delete shiftData.schedule._sessionIdxCache;
   }
 }
-// 配置候補判定 (object availability 完全対応)
-function isCandidateAvail(inst, s, schedule) {
+// ─── 場所の種類・地域 (移動の無理 / 出張NG の判定に使う) ───
+// 🔴 ~/.claude/scripts/shift_feasibility.py の REGIONS / GAP_* と同じ内容にそろえる (片方だけ直さない)
+const CAND_REGIONS = {
+  '四国': ['松山', '今治', '愛媛', '高松'],
+  '関西': ['梅田', '大阪', '京都', '奈良', '神戸'],
+  '中部': ['名古屋', '岡崎', '静岡', '愛知', '可児', '犬山'],
+  '北陸': ['高岡', '富山', '金沢'],
+  '北関東': ['宇都宮'],
+  '東北': ['山形', '仙台'],
+  '中国': ['岡山', '広島'],
+  '九州': ['福岡'],
+};
+const CAND_GAP_ONLINE = 30, CAND_GAP_SAME_REGION = 45, CAND_GAP_OTHER_REGION = 180;
+function locKind(loc) {
+  const s = String(loc || '').trim();
+  if (!s || s === 'ー' || s === '未定' || /[?？]$/.test(s)) return 'unknown';
+  if (/ｵﾝﾗｲﾝ|オンライン|online|Zoom|Teams/i.test(s) && !/ﾊｲﾌﾞﾘｯﾄﾞ|ハイブリッド/.test(s)) return 'online';
+  return 'onsite';
+}
+function locRegion(loc) {
+  const s = String(loc || '');
+  for (const [region, kws] of Object.entries(CAND_REGIONS)) {
+    if (kws.some(k => s.includes(k))) return region;
+  }
+  return '首都圏';
+}
+// その人の拠点。instructors[].home があればそれ、無ければ notes が「愛媛」で始まる人を四国、それ以外は首都圏とみなす
+function instHomeRegion(inst) {
+  if (inst && inst.home) return inst.home;
+  if (inst && /^愛媛/.test(inst.notes || '')) return '四国';
+  return '首都圏';
+}
+// 回答がこの枠に合うかの判定 (配置提案・候補パネル・+追加 の全部がこれを使う)
+//   level: ok=頼める / check=要確認 / no=回答上は出せない。reasons=理由。noAnswer=その日の回答が無い
+//   出張NG は「拠点の外へ行けない」の意味で扱う (首都圏の人の首都圏現地・愛媛の人の松山は対象)。
+//   2026-09〜12 の確定配置のうち出張NGの人の現地配置が60件あり、現地を一律に外す旧判定は実運用と合っていなかった
+function evalAvail(inst, s, schedule) {
   let a = normalizeAvail(inst.availability && inst.availability[s.date]);
-  if (!a) return false;
-  if (a.kind === 'NG' || a.kind === '未回答' || a.kind === '不明') return false;
+  const out = { level: 'ok', reasons: [], noAnswer: false };
+  const no = (r) => { out.level = 'no'; out.reasons.push(r); };
+  const check = (r) => { if (out.level === 'ok') out.level = 'check'; out.reasons.push(r); };
+  if (!a) { out.noAnswer = true; check('この日の回答なし'); return out; }
+  if (a.kind === '未回答') { out.noAnswer = true; check('未回答'); return out; }
+  if (a.kind === 'NG') { no('NG'); return out; }
+  if (a.kind === '不明') { no('回答を読み取れない'); return out; }
   if (a.kind === '部分OK' || a.kind === '条件付き') {
-    const sIdx = getSessionIndex(schedule, s);
     const ses = a.sessions || {};
-    const v2 = ses[String(sIdx)] || ses['_default'] || 'NG';
+    let sessionNg = false;
     // sessions 指定が無い条件付き (onlineOnly 等) は sessions で弾かない
-    if (Object.keys(ses).length > 0 && v2 === 'NG') return false;
-    if (a.timeLimit && timeStrToMin(s.end) > timeStrToMin(a.timeLimit)) return false;
-    // オンラインのみ / 出張NG は現地Campを除外 (条件付きでも必ず評価する)
-    if (a.onlineOnly === true && isOnsiteLocation(s.location)) return false;
-    if (a.travelOK === false && isOnsiteLocation(s.location)) return false;
-    return true;
+    if (Object.keys(ses).length > 0) {
+      const v2 = ses[String(getSessionIndex(schedule, s))] || ses['_default'] || 'NG';
+      if (v2 === 'NG') { no('この枠は不可'); sessionNg = true; }
+      else if (v2 !== 'OK' && a.kind !== '条件付き') check('条件付き');
+    }
+    if (a.kind === '条件付き' && !sessionNg) check('条件付き');
+  } else {
+    if (a.kind === '要確認') {
+      check('回答があいまい');
+      a = normalizeAvail(a.fallback || '全日(出張OK)') || a;
+    }
+    if (a.kind === '保留') check('保留');
+    else if (a.kind === 'AM') { if (!sessionIsAM(s)) no('午前のみ'); }
+    else if (a.kind === 'PM') { if (!sessionIsPM(s)) no('午後のみ'); }
+    else if (a.kind !== '全日') no('回答を読み取れない');
   }
-  if (a.kind === '要確認') {
-    a = normalizeAvail(a.fallback || '全日(出張OK)') || a;
+  if (a.timeLimit && timeStrToMin(s.end) > timeStrToMin(a.timeLimit)) no(a.timeLimit + 'まで');
+  // オンラインのみ は現地Campを除外 (条件付きでも必ず評価する)
+  if (a.onlineOnly === true && isOnsiteLocation(s.location)) no('オンラインのみ');
+  else if (a.travelOK === false) {
+    const k = locKind(s.location);
+    if (k === 'onsite' && locRegion(s.location) !== instHomeRegion(inst)) no('出張NG');
+    else if (k === 'unknown') check('出張NG・場所が未定');
   }
-  if (a.timeLimit && timeStrToMin(s.end) > timeStrToMin(a.timeLimit)) return false;
-  if (a.travelOK === false && isOnsiteLocation(s.location)) return false;
-  if (a.kind === '全日' || a.kind === '保留') return true;
-  if (a.kind === 'AM') return sessionIsAM(s);
-  if (a.kind === 'PM') return sessionIsPM(s);
-  return false;
+  return out;
+}
+// 配置候補判定 (object availability 完全対応)。回答が無い人は候補に出さない
+function isCandidateAvail(inst, s, schedule) {
+  const ev = evalAvail(inst, s, schedule);
+  return ev.level !== 'no' && !ev.noAnswer;
 }
 function availColorOf(v) {
   const k = availKind(v);
@@ -2376,7 +2532,7 @@ function showAssignDropdown(event, schedIdx) {
   // Collect names assigned to time-overlapping sessions (same date, time conflict only)
   const conflicting = getConflictingAssigned(s);
   const available = shiftData.instructors
-    .filter(inst => { const a = inst.availability && inst.availability[s.date]; return a !== 'NG' && a !== '未回答'; })
+    .filter(inst => evalAvail(inst, s, shiftData.schedule).level !== 'no')  // 候補パネルと同じ判定 (頼める + 要確認)
     .map(inst => inst.name)
     .filter(name => !assigned.includes(name))
     .filter(name => !conflicting.has(name))
@@ -2676,6 +2832,374 @@ function openScheduleFromSuggest(schedIdx) {
   window._suggestReturnActive = true;
   openScheduleModal(schedIdx);
 }
+
+// ============================================================
+// 候補パネル (スケジュール表の「インストラクター」欄をクリック / 予定の詳細の中)
+//   頼める → 要確認 → 出せない の3段に分け、今月の回数・同日の予定・移動の無理・回答の原文を1行に出す。
+//   クリックで配置/解除。行から開いた時は右側 (スマホは下) に固定で出し、Tab で次の未配置の枠へ進む。
+// ============================================================
+let candPop = null;      // 行から開いた候補パネル { schedIdx }
+let candNoOpen = false;  // 「出せない人」を開いているか (描き直しても保つ)
+let candMsg = '';        // パネル内に出す注意 (トーストはパネルの裏に隠れるので使わない)
+const CAND_STATUS = { 'OK': ['確定', 'cand-st-ok'], '確認中': ['返信待ち', 'cand-st-wait'], '未': ['未連絡', 'cand-st-yet'], 'NG': ['NG', 'cand-st-ng'] };
+
+// 配置されている人 (NG を除く)。「あと何名」「次の未配置へ」はこの人数で数える
+function candActiveAssigned(s) {
+  const c = s.instConfirm || {};
+  return (s.assigned || []).filter(n => c[n] !== 'NG');
+}
+
+// 今月の配置回数 (NG を除く)
+function candMonthStats() {
+  const m = {};
+  shiftData.schedule.forEach(s => {
+    const c = s.instConfirm || {};
+    (s.assigned || []).forEach(n => {
+      const st = c[n] || '未';
+      if (st === 'NG') return;
+      const e = m[n] || (m[n] = { total: 0, ok: 0, wait: 0, yet: 0 });
+      e.total++;
+      if (st === 'OK') e.ok++; else if (st === '確認中') e.wait++; else e.yet++;
+    });
+  });
+  return m;
+}
+
+// 同じ日にその人が入っているほかの予定 (インストラクター配置 NG以外 + 講師)
+function candSameDay(name, s) {
+  return shiftData.schedule.filter(o => o !== s && o.date === s.date).map(o => {
+    const c = o.instConfirm || {};
+    const asTeacher = (o.teachers || []).includes(name);
+    const asInst = (o.assigned || []).includes(name) && c[name] !== 'NG';
+    return (asTeacher || asInst) ? { o, teacher: asTeacher } : null;
+  }).filter(Boolean).sort((x, y) => timeStrToMin(x.o.start) - timeStrToMin(y.o.start));
+}
+
+// a の後に b。移動・切り替えの時間が足りなければ説明、足りていれば null (shift_feasibility.check_pair と同じ基準)
+function candTravelIssue(a, b) {
+  const gap = timeStrToMin(b.start) - timeStrToMin(a.end);
+  if (gap < 0) return '時間が重なる';
+  const ka = locKind(a.location), kb = locKind(b.location);
+  const la = String(a.location || '').trim(), lb = String(b.location || '').trim();
+  if (ka === 'online' && kb === 'online') return null;
+  if (la && la === lb) return null;
+  if (ka === 'unknown' || kb === 'unknown') {
+    return gap < CAND_GAP_SAME_REGION ? `場所が未定で間が${gap}分` : null;
+  }
+  let need, what;
+  if (ka === 'online' || kb === 'online') { need = CAND_GAP_ONLINE; what = '現地⇄オンライン'; }
+  else if (locRegion(la) !== locRegion(lb)) { need = CAND_GAP_OTHER_REGION; what = `${la}→${lb}`; }
+  else { need = CAND_GAP_SAME_REGION; what = `${la}→${lb}`; }
+  return gap < need ? `${what} 間が${gap}分 (目安${need}分)` : null;
+}
+
+// その枠の候補を 配置済み / 頼める / 要確認 / 出せない に分ける
+function buildCandidates(schedIdx) {
+  const s = shiftData.schedule[schedIdx];
+  const stats = candMonthStats();
+  const confirm = s.instConfirm || {};
+  const assigned = s.assigned || [];
+  const zero = { total: 0, ok: 0, wait: 0, yet: 0 };
+  const rows = shiftData.instructors.map((inst, order) => {
+    const name = inst.name;
+    const avail = inst.availability && inst.availability[s.date];
+    const ev = evalAvail(inst, s, shiftData.schedule);
+    const row = {
+      name, order, avail, hasInst: true, level: ev.level, group: ev.level, reasons: ev.reasons.slice(),
+      stats: stats[name] || zero, sameDay: candSameDay(name, s), warns: [], hard: '', raw: availRaw(avail),
+    };
+    if ((s.teachers || []).includes(name)) row.hard = 'この枠の講師';
+    row.sameDay.forEach(({ o, teacher }) => {
+      if (timesOverlap(s.start, s.end, o.start, o.end)) {
+        if (!row.hard) row.hard = `同じ時間に${teacher ? '講師' : '別の枠'} (${o.start}-${o.end} ${o.company})`;
+        return;
+      }
+      const oFirst = timeStrToMin(o.start) <= timeStrToMin(s.start);
+      const issue = candTravelIssue(oFirst ? o : s, oFirst ? s : o);
+      if (issue) row.warns.push(issue);
+    });
+    if (assigned.includes(name)) { row.group = 'assigned'; row.status = confirm[name] || '未'; }
+    else if (row.hard) row.group = 'no';
+    else if (row.warns.length && row.group === 'ok') row.group = 'check';
+    return row;
+  });
+  // 名簿に居ないのに配置されている人 (社員など) も外せるように出す
+  assigned.filter(n => !rows.some(r => r.name === n)).forEach(n => rows.push({
+    name: n, order: 999, avail: null, hasInst: false, level: 'ok', group: 'assigned', status: confirm[n] || '未',
+    reasons: ['名簿外'], stats: stats[n] || zero, sameDay: candSameDay(n, s), warns: [], hard: '', raw: '',
+  }));
+  const byCount = (a, b) => a.stats.total - b.stats.total || a.order - b.order;
+  return {
+    assigned: assigned.map(n => rows.find(r => r.name === n && r.group === 'assigned')).filter(Boolean),
+    ok: rows.filter(r => r.group === 'ok').sort(byCount),
+    check: rows.filter(r => r.group === 'check').sort(byCount),
+    no: rows.filter(r => r.group === 'no'),
+  };
+}
+
+function candRowHtml(schedIdx, r, kind) {
+  const badgeCls = r.avail ? availCellClass(r.avail) : 'avail-empty';
+  const badgeLabel = r.avail ? availCellLabelHtml(r.avail) : (r.hasInst ? '回答なし' : '-');
+  const st = r.stats;
+  const parts = [];
+  if (st.ok) parts.push('確定' + st.ok);
+  if (st.wait) parts.push('返信待ち' + st.wait);
+  if (st.yet) parts.push('未連絡' + st.yet);
+  const details = [];
+  if (kind === 'assigned') {
+    const [label, cls] = CAND_STATUS[r.status] || [r.status, 'cand-st-yet'];
+    details.push(`<span class="${cls}">${escapeHtml(label)}</span>`);
+  }
+  if (r.hard) details.push(`<span class="cand-reason">${escapeHtml(r.hard)}</span>`);
+  const reasonCls = r.level === 'no' ? 'cand-reason' : 'cand-note';
+  r.reasons.forEach(x => {
+    if (x === 'この日の回答なし' && !r.avail) return;  // バッジと同じ内容は繰り返さない
+    details.push(`<span class="${reasonCls}">${escapeHtml(x)}</span>`);
+  });
+  r.sameDay.forEach(({ o, teacher }) => {
+    details.push(`<span class="cand-same">同日 ${escapeHtml(o.start)}-${escapeHtml(o.end)} ${escapeHtml(o.company)}${o.location ? ' @' + escapeHtml(o.location) : ''}${teacher ? ' (講師)' : ''}</span>`);
+  });
+  r.warns.forEach(w => details.push(`<span class="cand-warn">⚠ ${escapeHtml(w)}</span>`));
+  if (r.raw) details.push(`<span class="cand-raw">「${escapeHtml(r.raw)}」</span>`);
+  const disabled = kind !== 'assigned' && r.hard ? ' disabled' : '';
+  const act = kind === 'assigned' ? '配置から外す' : '配置する';
+  return `<button type="button" class="cand-row is-${kind}" data-name="${escapeAttr(r.name)}" aria-label="${escapeAttr(r.name + ' を' + act)}"${disabled}
+      onclick="event.stopPropagation();candToggle(${schedIdx}, this.dataset.name, this.closest('.cand-panel').dataset.mode)">
+    <span class="cand-name">${escapeHtml(r.name)}</span>
+    <span class="avail-cell ${badgeCls}">${badgeLabel}</span>
+    <span class="cand-count">今月 ${st.total}回${parts.length ? `<span class="cand-count-sub">${parts.join('・')}</span>` : ''}</span>
+    <span class="cand-detail">${details.join('')}</span>
+  </button>`;
+}
+
+// mode: 'pop' = 行から開いたパネル / 'modal' = 予定の詳細の中
+function candPanelHtml(schedIdx, mode) {
+  const s = shiftData.schedule[schedIdx];
+  const g = buildCandidates(schedIdx);
+  const need = s.instNeeded || 0;
+  const active = candActiveAssigned(s).length;
+  const rest = need - active;
+  const chip = need === 0 ? '<span class="cand-chip">インスト不要の枠</span>'
+    : rest > 0 ? `<span class="cand-chip cand-chip-ng">あと${rest}名</span>`
+    : '<span class="cand-chip cand-chip-ok">必要数に到達</span>';
+  const sec = (label, rows, kind) => rows.length
+    ? `<div class="cand-group-label">${label}（${rows.length}）</div>` + rows.map(r => candRowHtml(schedIdx, r, kind)).join('')
+    : '';
+  const none = g.ok.length + g.check.length === 0
+    ? '<div class="cand-empty">回答のうえで頼める人がいません。「出せない人」を開くと、理由を見たうえで配置できます。</div>' : '';
+  const noHtml = g.no.length
+    ? `<details class="cand-no" ${candNoOpen ? 'open' : ''} ontoggle="candNoOpen=this.open"><summary>出せない人（${g.no.length}）</summary>${g.no.map(r => candRowHtml(schedIdx, r, 'no')).join('')}</details>`
+    : '';
+  return `<div class="cand-panel" data-sched="${schedIdx}" data-mode="${mode}">
+    <div class="cand-summary"><span>必要 ${need}名 ・ 配置 ${active}名</span>${chip}</div>
+    ${candMsg ? `<div class="cand-msg" role="status">${escapeHtml(candMsg)}</div>` : ''}
+    <div class="cand-list">
+      ${sec('配置済み・クリックで外す', g.assigned, 'assigned')}
+      ${sec('頼める人・今月の回数が少ない順', g.ok, 'ok')}
+      ${sec('要確認の人', g.check, 'check')}
+      ${none}
+      ${noHtml}
+    </div>
+    <div class="cand-foot">
+      <button type="button" class="cand-btn cand-next${need > 0 && rest <= 0 ? ' primary' : ''}" onclick="event.stopPropagation();candGoNext(${schedIdx}, 1, '${mode}')">次の未配置へ${mode === 'pop' ? '<span class="cand-key-hint"> (Tab)</span>' : ''}</button>
+      ${mode === 'pop' ? `<button type="button" class="cand-btn" onclick="event.stopPropagation();candOpenDetail(${schedIdx})">詳細を開く</button>
+      <button type="button" class="cand-btn" onclick="event.stopPropagation();closeCandPopover()">閉じる<span class="cand-key-hint"> (Esc)</span></button>
+      <span class="cand-keys">↑↓ 移動 / Enter 配置・解除 / Shift&amp;Tab 前の未配置</span>` : ''}
+    </div>
+  </div>`;
+}
+
+function candVisible(el) { return !!el && el.offsetParent !== null; }
+
+// パネル内のフォーカス先: 「次の未配置へ」 > 直前に触った人 > 先頭の候補
+function candFocus(root, name, preferNext) {
+  if (!root) return;
+  let el = preferNext ? root.querySelector('.cand-next') : null;
+  const rows = Array.from(root.querySelectorAll('.cand-row')).filter(b => !b.disabled && candVisible(b));
+  if (!el && name) el = rows.find(b => b.dataset.name === name);
+  if (!el) el = rows.find(b => !b.classList.contains('is-assigned')) || rows[0] || root.querySelector('.cand-next');
+  if (el) { try { el.focus({ preventScroll: false }); } catch (e) {} }
+}
+
+function candRenderPopover(keepScroll) {
+  const pop = document.getElementById('candPop');
+  if (!pop || !candPop) return;
+  const idx = candPop.schedIdx;
+  const s = shiftData.schedule[idx];
+  const oldList = pop.querySelector('.cand-list');
+  const keep = oldList ? oldList.scrollTop : 0;
+  const teachers = formatTeachers(s);
+  const sub = [
+    s.content || '',
+    s.location ? '📍' + s.location : '場所未記入',
+    s.participants ? s.participants + '名' : '',
+    teachers ? '講師: ' + teachers : '',
+  ].filter(Boolean).map(escapeHtml).join(' ・ ');
+  pop.innerHTML = `<div class="cand-pop-head">
+      <div>
+        <div class="cand-pop-title">${escapeHtml(formatCampDate(s))} ${escapeHtml(formatCampTime(s.start))}-${escapeHtml(formatCampTime(s.end))} ${escapeHtml(s.company || '')}</div>
+        <div class="cand-pop-sub">${sub}</div>
+        ${s.confirmNote ? `<div class="cand-pop-sub">確認備考: ${escapeHtml(s.confirmNote)}</div>` : ''}
+        ${s.note ? `<div class="cand-pop-sub">メモ: ${escapeHtml(s.note)}</div>` : ''}
+      </div>
+      <button type="button" class="modal-close" aria-label="閉じる" onclick="closeCandPopover()">&times;</button>
+    </div>` + candPanelHtml(idx, 'pop');
+  const list = pop.querySelector('.cand-list');
+  if (list && keepScroll) list.scrollTop = keep;
+  candMarkActiveRow(idx);
+}
+
+function candMarkActiveRow(idx) {
+  document.querySelectorAll('.schedule-table tr.cand-active-row').forEach(tr => tr.classList.remove('cand-active-row'));
+  const tr = idx == null ? null : document.querySelector(`.schedule-table tr[data-idx="${idx}"]`);
+  if (tr) tr.classList.add('cand-active-row');
+  return tr;
+}
+
+function openCandPopover(schedIdx) {
+  if (!shiftData.schedule[schedIdx]) return;
+  let ov = document.getElementById('candOverlay');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'candOverlay';
+    ov.className = 'cand-overlay';
+    // tabindex=-1: パネル内の余白をクリックしてもフォーカスが外へ逃げない (キー操作を続けられる)
+    ov.innerHTML = '<div class="cand-pop" id="candPop" role="dialog" aria-modal="true" aria-label="インストラクター候補" tabindex="-1"></div>';
+    ov.addEventListener('click', e => { if (e.target === ov) closeCandPopover(); });
+    document.body.appendChild(ov);
+  }
+  candPop = { schedIdx };
+  candMsg = '';
+  candRenderPopover(false);
+  updateModalOpenState();
+  const tr = candMarkActiveRow(schedIdx);
+  if (tr) { try { tr.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+  candFocus(document.getElementById('candPop'), null, false);
+}
+
+function closeCandPopover() {
+  const ov = document.getElementById('candOverlay');
+  if (!ov) return;
+  const idx = candPop ? candPop.schedIdx : null;
+  ov.remove();
+  candPop = null;
+  candMsg = '';
+  candMarkActiveRow(null);
+  updateModalOpenState();
+  // 開いた行の欄へフォーカスを戻す
+  const btn = idx == null ? null : document.querySelector(`.schedule-table tr[data-idx="${idx}"] .cand-cell-btn`);
+  if (btn) { try { btn.focus({ preventScroll: true }); } catch (e) {} }
+}
+
+function candOpenDetail(schedIdx) {
+  closeCandPopover();
+  openScheduleModal(schedIdx);
+}
+
+// 描き直してフォーカスを戻す
+function candRerender(schedIdx, mode, focusName, preferNext) {
+  if (mode === 'pop') {
+    if (!candPop) return;
+    candRenderPopover(true);
+    candFocus(document.getElementById('candPop'), focusName, preferNext);
+  } else {
+    const modal = document.getElementById('shiftModal');
+    const keep = modal ? modal.scrollTop : 0;
+    openScheduleModal(schedIdx);
+    if (modal) modal.scrollTop = keep;
+    candFocus(document.querySelector('#shiftModalBody .cand-panel'), focusName, preferNext);
+  }
+}
+
+// クリック1回で配置、もう1回で外す
+function candToggle(schedIdx, name, mode) {
+  const s = shiftData.schedule[schedIdx];
+  if (!s || !name) return;
+  if (!s.assigned) s.assigned = [];
+  const at = s.assigned.indexOf(name);
+  let filled = false;
+  candMsg = '';
+  if (at >= 0) {
+    const st = (s.instConfirm || {})[name] || '未';
+    if ((st === 'OK' || st === '確認中') && !confirm(`${name} は「${CAND_STATUS[st][0]}」です。配置から外しますか？`)) return;
+    s.assigned.splice(at, 1);
+  } else {
+    const g = buildCandidates(schedIdx);
+    const row = [...g.ok, ...g.check, ...g.no].find(r => r.name === name);
+    if (row && row.hard) return;  // 同じ時間に別の枠・講師がある人は配置しない
+    if (row && row.level === 'no') candMsg = `${name}: 回答は「${row.reasons.join('・')}」ですが配置しました。`;
+    else if (row && row.warns.length) candMsg = `${name}: ${row.warns.join(' / ')}`;
+    // 以前 NG で外した人を入れ直す時は、確認状況を「未連絡」に戻す (NG のままだと人数に数えられない)
+    if (s.instConfirm && s.instConfirm[name] === 'NG') s.instConfirm[name] = '未';
+    s.assigned.push(name);
+    filled = (s.instNeeded || 0) > 0 && candActiveAssigned(s).length >= s.instNeeded;
+  }
+  markChanged();
+  afterModalEdit();
+  candRerender(schedIdx, mode, name, filled);
+}
+
+// 表に出ている並びで、次 (dir=1) / 前 (dir=-1) の「まだ人数が足りない」枠。無ければ -1。過ぎた日は対象外
+function candNextUnfilled(schedIdx, dir) {
+  const list = getVisibleSchedule();
+  const n = list.length;
+  if (n === 0) return -1;
+  const today = getTodayStr();
+  const cur = shiftData.schedule[schedIdx];
+  const pos = list.indexOf(cur);
+  const start = pos === -1 ? (dir > 0 ? -1 : 0) : pos;
+  for (let k = 1; k <= n; k++) {
+    const t = list[(((start + dir * k) % n) + n) % n];
+    if (t === cur || t.date < today) continue;
+    if ((t.instNeeded || 0) > candActiveAssigned(t).length) return shiftData.schedule.indexOf(t);
+  }
+  return -1;
+}
+
+function candGoNext(schedIdx, dir, mode) {
+  const next = candNextUnfilled(schedIdx, dir);
+  if (next === -1) {
+    candMsg = 'ほかに未配置の枠はありません。';
+    candRerender(schedIdx, mode, null, false);
+    return;
+  }
+  candMsg = '';
+  if (mode === 'pop') {
+    candPop = { schedIdx: next };
+    candRenderPopover(false);
+    const tr = candMarkActiveRow(next);
+    if (tr) { try { tr.scrollIntoView({ block: 'center' }); } catch (e) {} }
+    candFocus(document.getElementById('candPop'), null, false);
+  } else {
+    openScheduleModal(next);
+    const modal = document.getElementById('shiftModal');
+    if (modal) modal.scrollTop = 0;
+    candFocus(document.querySelector('#shiftModalBody .cand-panel'), null, false);
+  }
+}
+
+// 候補パネルのキー操作: ↑↓ で移動 / (行から開いた時) Tab・Shift&Tab で次・前の未配置へ。Enter は button の既定動作で配置・解除
+document.addEventListener('keydown', (e) => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  const inPop = !!document.getElementById('candOverlay') && !!candPop;
+  const panel = e.target && e.target.closest ? e.target.closest('.cand-panel') : null;
+  if (!inPop && !panel) return;
+  if (inPop && e.key === 'Tab') {
+    e.preventDefault();
+    candGoNext(candPop.schedIdx, e.shiftKey ? -1 : 1, 'pop');
+    return;
+  }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    const root = inPop ? document.querySelector('#candPop .cand-panel') : panel;
+    if (!root) return;
+    const items = Array.from(root.querySelectorAll('button:not([disabled]), summary')).filter(candVisible);
+    if (items.length === 0) return;
+    e.preventDefault();
+    const i = items.indexOf(document.activeElement);
+    const j = i === -1 ? 0 : (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items[j].focus();
+  }
+});
 
 // ============================================================
 // History
@@ -3013,7 +3537,8 @@ function isAnyModalOpen() {
     || document.getElementById('mergeModal')
     || (document.getElementById('shortcutHelpModal') && document.getElementById('shortcutHelpModal').style.display === 'flex')
     || document.querySelector('.modal-dropdown')
-    || document.querySelector('.assign-dropdown'));
+    || document.querySelector('.assign-dropdown')
+    || document.getElementById('candOverlay'));
 }
 function updateModalOpenState() {
   document.body.classList.toggle('modal-open', isAnyModalOpen());
@@ -3042,8 +3567,12 @@ function closeShiftModal(e) {
 document.addEventListener('keydown', (e) => {
   if (!document.body.classList.contains('modal-open')) return;
   // モーダル内にフォーカスがあれば通常処理 (input/textarea/button内での矢印やスペース等は許可)
-  const modalRoot = e.target.closest('#modalOverlay, #exportModal, #shortcutHelpModal, .modal-dropdown, .assign-dropdown');
-  if (modalRoot) return;
+  const modalRoot = e.target.closest('#modalOverlay, #exportModal, #shortcutHelpModal, .modal-dropdown, .assign-dropdown, #candOverlay');
+  if (modalRoot) {
+    // 候補パネルの中では、単体キーのショートカット (t=テーマ切替 / g=ページ移動 など) を走らせない。Enter・Space の既定動作は残る
+    if (modalRoot.id === 'candOverlay' && !e.altKey && !e.ctrlKey && !e.metaKey && e.key.length === 1) e.stopPropagation();
+    return;
+  }
   // 背景のスクロール/移動系ショートカットを無効化
   const blockKeys = ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','PageUp','PageDown','Home','End',' ','Enter'];
   if (blockKeys.includes(e.key)) {
@@ -3059,6 +3588,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('keydown', function(e) {
   if (e.key === 'Escape') {
     // Close dropdowns first, then modal
+    if (document.getElementById('candOverlay')) { closeCandPopover(); return; }
     if (activeAssignDropdown) { closeAssignDropdown(); return; }
     if (activeModalDropdown) { closeModalDropdown(); return; }
     // If opened from timeline, go back to timeline
@@ -3142,7 +3672,7 @@ function showModalAssignDropdown(event, schedIdx, reopenFn, ...reopenArgs) {
   // Collect names assigned to time-overlapping sessions (same date, time conflict only)
   const conflicting = getConflictingAssigned(s);
   const available = shiftData.instructors
-    .filter(inst => { const a = inst.availability && inst.availability[s.date]; return a !== 'NG' && a !== '未回答'; })
+    .filter(inst => evalAvail(inst, s, shiftData.schedule).level !== 'no')  // 候補パネルと同じ判定 (頼める + 要確認)
     .filter(inst => !assigned.includes(inst.name))
     .filter(inst => !conflicting.has(inst.name))
     .filter(inst => !isTeachingOnDate(inst.name, s.date, s));
@@ -3251,13 +3781,16 @@ function openScheduleModal(schedIdx) {
     </span></div>
     <div class="detail-row"><span class="detail-label">配置済み</span><span class="detail-value">
       <div class="modal-assign-tags">
-        ${assignedTags}
-        <span class="modal-add-btn" onclick="event.stopPropagation();showModalAssignDropdown(event, ${schedIdx}, openScheduleModal, ${schedIdx})">+ 追加</span>
+        ${assignedTags || '<span style="color:var(--text3);font-size:12px;">配置なし（下の候補から選ぶ）</span>'}
       </div>
     </span></div>
     <div class="detail-row"><span class="detail-label">確認状況</span><span class="detail-value">
       ${renderModalConfirmTags(s, schedIdx)}
     </span></div>
+    <div class="cand-inline">
+      <div class="cand-inline-title">候補から選ぶ</div>
+      ${candPanelHtml(schedIdx, 'modal')}
+    </div>
     <div class="detail-row"><span class="detail-label">メモ</span><span class="detail-value">
       <input type="text" class="modal-input" value="${escapeHtml(s.note || '')}"
         onclick="event.stopPropagation()"
@@ -4241,6 +4774,12 @@ window.DASHBOARD_SHORTCUTS = [
   { section: 'タブ切替', items: [
     { keys: 'Alt&1〜9', desc: '各タブへ直接切替 (スケジュール/可用性/連絡進捗/配置設定/カレンダー/配置提案/更新履歴/自動対応/講師)' },
     { keys: 'Alt&↑/↓', desc: '前後のタブに順送り' },
+  ]},
+  { section: 'スケジュール表の候補パネル', items: [
+    { keys: 'Enter', desc: '「インストラクター」欄で候補を開く / 候補を配置・解除' },
+    { keys: '↑/↓', desc: '候補を移動' },
+    { keys: 'Tab / Shift&Tab', desc: '次 / 前の未配置の枠へ' },
+    { keys: 'Esc', desc: '候補パネルを閉じる' },
   ]},
   { section: 'ナビゲーション', items: [
     { keys: 'G → 1', desc: 'NozaBoard へ移動' },
