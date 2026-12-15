@@ -448,12 +448,14 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 }
 .teacher-check-label { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .teacher-check-label input { width: 18px; height: 18px; accent-color: var(--green); }
-.teacher-goal-cell { min-width: 132px; }
-.teacher-goal-result { padding: 3px 6px; margin-bottom: 4px; border-radius: 4px; white-space: nowrap; }
-.teacher-goal-result.pending { background: rgba(210,153,34,0.15); color: var(--yellow); }
-.teacher-goal-result.achieved { background: rgba(63,185,80,0.15); color: var(--green); }
-.teacher-goal-input { width: 64px; min-height: 44px; text-align: center; }
 .teacher-ineligible { color: var(--text3); font-size: 12px; margin-top: 8px; }
+/* 講師マスタ: ウィンドウ枠の固定 (見出し行 + 表示名の列)。表の中だけスクロールさせ、見出しと表示名を残す */
+.teacher-master-wrap { max-height: 70vh; overflow: auto; }
+.teacher-master-table { border-collapse: separate; border-spacing: 0; }
+.teacher-master-table thead th { position: sticky; top: 0; z-index: 2; background: var(--card); }
+.teacher-master-table thead tr:nth-child(2) th { top: var(--tm-head1, 41px); }
+.teacher-master-table .tm-freeze-col { position: sticky; left: 0; z-index: 1; background: var(--card); }
+.teacher-master-table thead th.tm-freeze-col { z-index: 3; }
 .teacher-ineligible summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 
 /* Modal */
@@ -1127,7 +1129,7 @@ async function reloadData() {
 // ============================================================
 const MERGE_FIELD_LABEL = {
   assigned: '配置', instConfirm: '確認状況', instConfirmNote: '確認メモ', availability: '可用性',
-  instNeeded: '必要人数', teachers: '講師', teacherRoles: '講師役割', teacherGoals: '講師目標',
+  instNeeded: '必要人数', teachers: '講師', teacherRoles: '講師役割',
   teacherMaster: '講師マスタ', teacherBusy: '講師予定', note: 'メモ', notes: 'メモ', rank: 'ランク',
   confirmed: '確定', replied: '回答', contacted: '連絡', start: '開始', end: '終了', content: '内容',
   location: '場所', company: '会社', emails: 'メアド',
@@ -2773,30 +2775,6 @@ function assignTeacherRole(schedIdx, name, role) {
   afterModalEdit();
 }
 
-function teacherCount(name, type, role) {
-  return (shiftData.schedule || []).filter(s =>
-    campTypeOf(s) === type &&
-    Array.isArray(s.teachers) &&
-    s.teachers.includes(name) &&
-    teacherRoleOf(s, name) === role
-  ).length;
-}
-
-function updateTeacherGoal(name, type, rawValue) {
-  const month = currentMonthData();
-  if (!month) return;
-  if (!month.teacherGoals) month.teacherGoals = {};
-  if (!month.teacherGoals[name]) month.teacherGoals[name] = {};
-  if (rawValue === '') {
-    delete month.teacherGoals[name][type];
-    if (Object.keys(month.teacherGoals[name]).length === 0) delete month.teacherGoals[name];
-  } else {
-    month.teacherGoals[name][type] = Math.max(0, parseInt(rawValue, 10) || 0);
-  }
-  markChanged();
-  renderTeacherPanel();
-}
-
 function updateTeacherMasterField(index, field, value) {
   const master = Array.isArray(shiftData.teacherMaster) ? shiftData.teacherMaster : [];
   if (!master[index]) return;
@@ -2906,40 +2884,10 @@ function renderTeacherCandidateSection() {
   }).join('')}</div>`;
 }
 
-function renderTeacherGoalSection() {
-  const master = teacherMasterList(false, false);
-  const month = currentMonthData() || {};
-  const goals = month.teacherGoals || {};
-  if (master.length === 0) return '<p style="color:var(--text3);">講師マスタが未登録です。</p>';
-  return `<div class="table-wrap"><table class="data-table">
-    <thead><tr><th class="text-left">講師</th>${CAMP_TYPES.map(type => `<th>${type}</th>`).join('')}</tr></thead>
-    <tbody>${master.map(teacher => `<tr>
-      <td class="text-left" style="white-space:nowrap;">${escapeHtml(teacher.label || teacher.name)}${teacher.active === false ? '（無効）' : ''}</td>
-      ${CAMP_TYPES.map(type => {
-        const main = teacherCount(teacher.name, type, 'main');
-        const sub = teacherCount(teacher.name, type, 'sub');
-        const total = main + sub;
-        const hasGoal = goals[teacher.name] && Object.prototype.hasOwnProperty.call(goals[teacher.name], type);
-        const goal = hasGoal ? goals[teacher.name][type] : '';
-        const result = hasGoal
-          ? `<div class="teacher-goal-result ${total >= goal ? 'achieved' : 'pending'}">実績 ${total}/${goal}</div>`
-          : '';
-        return `<td class="teacher-goal-cell">
-          <div style="white-space:nowrap;">メイン ${main} / サブ ${sub}</div>
-          ${result}
-          <label style="font-size:11px;color:var(--text3);">目標
-            <input class="teacher-form-control teacher-goal-input" type="number" min="0" value="${goal}" data-name="${encodeURIComponent(teacher.name)}" data-type="${encodeURIComponent(type)}" onchange="updateTeacherGoal(decodeURIComponent(this.dataset.name),decodeURIComponent(this.dataset.type),this.value)">
-          </label>
-        </td>`;
-      }).join('')}
-    </tr>`).join('')}</tbody>
-  </table></div>`;
-}
-
 function renderTeacherMasterSection() {
   const master = teacherMasterList(false, false);
   const rows = master.map((teacher, index) => `<tr>
-    <td><input class="teacher-form-control" style="width:120px;" value="${escapeAttr(teacher.label || '')}" onchange="updateTeacherMasterField(${index},'label',this.value)"></td>
+    <td class="tm-freeze-col"><input class="teacher-form-control" style="width:120px;" value="${escapeAttr(teacher.label || '')}" onchange="updateTeacherMasterField(${index},'label',this.value)"></td>
     <td><input class="teacher-form-control" style="width:120px;" value="${escapeAttr(teacher.name || '')}" readonly></td>
     <td><input class="teacher-form-control" type="email" style="width:210px;" value="${escapeAttr(teacher.email || '')}" onchange="updateTeacherMasterField(${index},'email',this.value)"></td>
     <td><select class="teacher-form-control" onchange="updateTeacherMasterField(${index},'avail',this.value)">
@@ -2954,9 +2902,9 @@ function renderTeacherMasterSection() {
     ${CAMP_TYPES.map(type => `<td><label class="teacher-check-label" title="${escapeAttr(type)}を育成で優先"><input type="checkbox" data-type="${encodeURIComponent(type)}" ${Array.isArray(teacher.focus) && teacher.focus.includes(type) ? 'checked' : ''} onchange="updateTeacherFocus(${index},decodeURIComponent(this.dataset.type),this.checked)"></label></td>`).join('')}
     <td><label class="teacher-check-label"><input type="checkbox" ${teacher.active !== false ? 'checked' : ''} onchange="updateTeacherMasterField(${index},'active',this.checked)"></label></td>
   </tr>`).join('');
-  return `<div class="table-wrap"><table class="data-table">
+  return `<div class="table-wrap teacher-master-wrap"><table class="data-table teacher-master-table">
     <thead>
-      <tr><th rowspan="2">表示名</th><th rowspan="2">名前</th><th rowspan="2">メアド</th><th rowspan="2">空き判定</th><th colspan="${CAMP_TYPES.length}">種類ごとの段階</th><th colspan="${CAMP_TYPES.length}">育成で優先</th><th rowspan="2">有効</th></tr>
+      <tr><th rowspan="2" class="tm-freeze-col">表示名</th><th rowspan="2">名前</th><th rowspan="2">メアド</th><th rowspan="2">空き判定</th><th colspan="${CAMP_TYPES.length}">種類ごとの段階</th><th colspan="${CAMP_TYPES.length}">育成で優先</th><th rowspan="2">有効</th></tr>
       <tr>${CAMP_TYPES.map(t => `<th>${t}</th>`).join('')}${CAMP_TYPES.map(t => `<th>${t}</th>`).join('')}</tr>
     </thead>
     <tbody>${rows || `<tr><td colspan="${5 + CAMP_TYPES.length * 2}" style="color:var(--text3);">講師マスタが未登録です。</td></tr>`}</tbody>
@@ -2973,9 +2921,16 @@ function renderTeacherPanel() {
   if (!panel || !shiftData) return;
   panel.innerHTML = `<div class="teacher-section-stack">
     <section class="section"><h2>講師未定の枠と候補</h2>${renderTeacherCandidateSection()}</section>
-    <section class="section"><h2>講師の回数と目標</h2>${renderTeacherGoalSection()}</section>
     <section class="section"><h2>講師マスタ</h2>${renderTeacherMasterSection()}</section>
   </div>`;
+  // ウィンドウ枠の固定: 見出し2行目の止まる位置 = 1行目の実際の高さ (タブ非表示中は 0 なので、表示されたら測り直す)
+  const table = panel.querySelector('.teacher-master-table');
+  const head1 = table && table.querySelector('thead tr');
+  if (head1 && window.ResizeObserver) {
+    new ResizeObserver(() => {
+      if (head1.offsetHeight) table.style.setProperty('--tm-head1', (head1.offsetHeight - 1) + 'px');   // 1px 重ねて隙間を出さない
+    }).observe(head1);
+  }
 }
 
 function renderHistoryPanel() {
