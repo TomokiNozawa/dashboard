@@ -113,6 +113,7 @@ a:hover { text-decoration: underline; }
 .tabs { display: flex; gap: 4px; margin-bottom: 24px; border-bottom: 1px solid var(--border-light); overflow-x: auto; }
 .tab {
   padding: 10px 18px; font-size: 13px; font-weight: 500;
+  min-height: 44px;
   color: var(--text2); background: none; border: none;
   border-bottom: 2px solid transparent;
   cursor: pointer; white-space: nowrap; transition: all 0.2s;
@@ -420,6 +421,41 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 /* Teacher column */
 .teacher-names { font-size: 11px; color: var(--purple); white-space: nowrap; }
 
+/* Teacher management */
+.teacher-section-stack { display: flex; flex-direction: column; gap: 28px; }
+.teacher-candidate-list { display: flex; flex-direction: column; gap: 10px; }
+.teacher-candidate-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+.teacher-candidate-head { display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; }
+.teacher-candidate-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.teacher-action-btn, .teacher-add-btn {
+  min-height: 44px; min-width: 44px; padding: 8px 12px; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--card); color: var(--text); cursor: pointer; font: inherit; font-size: 12px;
+}
+.teacher-action-btn.main { border-color: var(--purple); color: var(--purple); }
+.teacher-action-btn.sub { color: var(--text2); }
+.teacher-add-btn { border-color: var(--green); color: var(--green); font-weight: 600; }
+.teacher-role-tag {
+  min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  padding: 8px 12px; border-radius: 4px; border: 1px solid var(--border); background: var(--card);
+  color: var(--text3); font-size: 11px; font-weight: 600; cursor: pointer;
+}
+.teacher-role-tag.main { border-color: var(--purple); background: rgba(188,140,255,0.15); color: var(--purple); }
+.teacher-role-tag.sub { border-color: var(--border); background: var(--card); color: var(--text2); opacity: 0.72; }
+.teacher-role-tag.skill-missing { opacity: 0.45; }
+.teacher-form-control {
+  min-height: 44px; padding: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  border-radius: 4px; font: inherit; font-size: 12px;
+}
+.teacher-check-label { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.teacher-check-label input { width: 18px; height: 18px; accent-color: var(--green); }
+.teacher-goal-cell { min-width: 132px; }
+.teacher-goal-result { padding: 3px 6px; margin-bottom: 4px; border-radius: 4px; white-space: nowrap; }
+.teacher-goal-result.pending { background: rgba(210,153,34,0.15); color: var(--yellow); }
+.teacher-goal-result.achieved { background: rgba(63,185,80,0.15); color: var(--green); }
+.teacher-goal-input { width: 64px; min-height: 44px; text-align: center; }
+.teacher-ineligible { color: var(--text3); font-size: 12px; margin-top: 8px; }
+.teacher-ineligible summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+
 /* Modal */
 .modal-overlay { display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.7); z-index:1000; justify-content:center; align-items:center; backdrop-filter:blur(4px); }
 .modal-overlay.active { display:flex; }
@@ -606,6 +642,8 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
     overflow-x: auto; -webkit-overflow-scrolling: touch;
   }
   .avail-table, .contact-table, .placement-table { min-width: 600px; }
+  #panel-teachers .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  #panel-teachers table { min-width: 900px; }
 }
 </style>
 </head>
@@ -708,6 +746,71 @@ let sheetsAccessToken = null;
 // スプシID (スキル シフト月次調整 SKILL.md と同じ)
 const SHEET1_ID = '1IqclCXG661Ssx8OZkjEmDiriiN36CEtB3uHNTc_bnWU'; // インストラクター管理表
 const SHEET2_ID = '1ZAyQWtU1N5rByZuSAGvZs8t6kwWL2g0de1__5b6yark'; // toB管理表
+const LEGACY_TEACHER_LIST = ['中田', '野沢', '樋口', '保坂', '赤井', '福田', '澁谷', '山本さん'];
+const LEGACY_TEACHER_FILTER_LIST = ['中田', '野沢', '樋口', '保坂', '赤井', '福田', '澁谷'];
+const CAMP_TYPES = ['Excel', 'PPT', 'Copilot', 'Claude', 'AI研修', 'その他'];
+
+function teacherMasterList(activeOnly = false, fallback = false) {
+  const master = Array.isArray(shiftData && shiftData.teacherMaster) ? shiftData.teacherMaster : [];
+  if (master.length === 0 && fallback) {
+    return LEGACY_TEACHER_LIST.map(name => ({ name, label: name, active: true, skills: {}, focus: [], avail: 'shift' }));
+  }
+  return activeOnly ? master.filter(t => t && t.active !== false) : master.filter(Boolean);
+}
+
+function teacherMasterOf(name) {
+  return teacherMasterList(false, true).find(t => t.name === name) || null;
+}
+
+function teacherLabel(name) {
+  const teacher = teacherMasterOf(name);
+  return teacher && teacher.label ? teacher.label : name;
+}
+
+function campTypeOf(s) {
+  const content = String((s && s.content) || '');
+  if (/excel/i.test(content)) return 'Excel';
+  if (/ppt|powerpoint/i.test(content)) return 'PPT';
+  if (/copilot/i.test(content)) return 'Copilot';
+  if (/claude|bot|gemini|chatgpt|github/i.test(content)) return 'Claude';
+  if (/AI|対話力|コアスキル|講座|研修/.test(content)) return 'AI研修';   // AI は大文字だけ (TrainingCamp の ai に反応させない)
+  return 'その他';
+}
+
+function teacherRoleOf(s, name) {
+  return s && s.teacherRoles && s.teacherRoles[name] === 'sub' ? 'sub' : 'main';
+}
+
+// toB の表記 (shift_teachers.py と同じ約束): 列のある講師 = 講師列に ◯ / ◯ｻﾌﾞ。列の無い講師 = ｻﾎﾟ列「福田講師」/「福田講師(ｻﾌﾞ)」
+const TOB_TEACHER_COLS = ['中田', '野沢', '樋口', '島野', '保坂', '赤井'];
+const SAPO_TEACHER_RE = /^(.+?)講師(?:[(（](?:ｻﾌﾞ|サブ)[)）])?$/;
+function teacherSapoLabel(s, name) {
+  const lab = teacherLabel(name).replace(/さん$/, '');
+  return lab + '講師' + (teacherRoleOf(s, name) === 'sub' ? '(ｻﾌﾞ)' : '');
+}
+function sapoTeacherLabels(s) {
+  return (s.teachers || []).filter(n => !TOB_TEACHER_COLS.includes(n)).map(n => teacherSapoLabel(s, n));
+}
+
+function formatTeachers(s) {
+  if (!s || !Array.isArray(s.teachers) || s.teachers.length === 0) return '';
+  return s.teachers.map(name => `${teacherLabel(name)}(${teacherRoleOf(s, name) === 'sub' ? 'サ' : 'メ'})`).join(', ');
+}
+
+function formatCampDate(s) {
+  const date = String((s && s.date) || '');
+  let dow = s && s.dow;
+  if (!dow && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    const parts = date.split('-').map(Number);
+    dow = JP_DAY_NAMES[new Date(parts[0], parts[1] - 1, parts[2]).getDay()];
+  }
+  return `${date.slice(5, 7).padStart(2, '0')}/${date.slice(8, 10).padStart(2, '0')}(${dow || ''})`;
+}
+
+function formatCampTime(value) {
+  const parts = String(value || '').split(':');
+  return `${String(parseInt(parts[0], 10) || 0).padStart(2, '0')}:${String(parseInt(parts[1], 10) || 0).padStart(2, '0')}`;
+}
 
 function applyMonthAlias(key) {
   if (!shiftData || !shiftData.months || !shiftData.months[key]) return;
@@ -1024,7 +1127,8 @@ async function reloadData() {
 // ============================================================
 const MERGE_FIELD_LABEL = {
   assigned: '配置', instConfirm: '確認状況', instConfirmNote: '確認メモ', availability: '可用性',
-  instNeeded: '必要人数', teachers: '講師', note: 'メモ', notes: 'メモ', rank: 'ランク',
+  instNeeded: '必要人数', teachers: '講師', teacherRoles: '講師役割', teacherGoals: '講師目標',
+  teacherMaster: '講師マスタ', teacherBusy: '講師予定', note: 'メモ', notes: 'メモ', rank: 'ランク',
   confirmed: '確定', replied: '回答', contacted: '連絡', start: '開始', end: '終了', content: '内容',
   location: '場所', company: '会社', emails: 'メアド',
 };
@@ -1210,10 +1314,10 @@ function openMergeModal(conflicts, onConfirm) {
       ${rows}
     </div>
     <div style="position:sticky;bottom:0;background:var(--card);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 24px;border-top:1px solid var(--border-light);">
-      <div style="font-size:11px;color:var(--text3);">Esc 閉じる(変更は残ります) / Alt+S 保存 / Tab で項目移動</div>
+      <div style="font-size:11px;color:var(--text3);">Esc 閉じる(変更は残ります) / Alt&S 保存 / Tab で項目移動</div>
       <div style="display:flex;gap:8px;">
         <button id="mergeCancelBtn" onclick="closeMergeModal()" style="min-height:44px;padding:8px 16px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;cursor:pointer;font-size:13px;">あとで (Esc)</button>
-        <button id="mergeConfirmBtn" onclick="confirmMergeModal()" style="min-height:44px;padding:8px 18px;background:var(--blue);color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;">この内容で保存 (Alt+S)</button>
+        <button id="mergeConfirmBtn" onclick="confirmMergeModal()" style="min-height:44px;padding:8px 18px;background:var(--blue);color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;">この内容で保存 (Alt&S)</button>
       </div>
     </div>
   </div>`;
@@ -1365,6 +1469,7 @@ function renderApp() {
       <button class="tab" data-tab="suggest">配置提案(6)</button>
       <button class="tab" data-tab="history">更新履歴(7)</button>
       <button class="tab" data-tab="autolog">自動対応(8)</button>
+      <button class="tab" data-tab="teachers">講師(9)</button>
     </div>
 
     <div class="tab-panel active" id="panel-schedule"></div>
@@ -1375,6 +1480,7 @@ function renderApp() {
     <div class="tab-panel" id="panel-suggest"></div>
     <div class="tab-panel" id="panel-history"></div>
     <div class="tab-panel" id="panel-autolog"></div>
+    <div class="tab-panel" id="panel-teachers"></div>
   `;
 
   initTabs();
@@ -1386,6 +1492,7 @@ function renderApp() {
   renderSuggestPanel();
   renderHistoryPanel();
   renderAutoLog();
+  renderTeacherPanel();
 }
 
 // ============================================================
@@ -1480,6 +1587,14 @@ function renderSchedule() {
   if (cb2) scheduleFilterDeficit = cb2.checked;
   const sel = document.getElementById('filterTeacher');
   if (sel) scheduleFilterTeacher = sel.value;
+  const hasTeacherMaster = Array.isArray(shiftData.teacherMaster) && shiftData.teacherMaster.length > 0;
+  const filterTeachers = hasTeacherMaster
+    ? teacherMasterList(true, false)
+    : LEGACY_TEACHER_FILTER_LIST.map(name => ({ name, label: name, active: true }));
+  if (scheduleFilterTeacher && !filterTeachers.some(t => t.name === scheduleFilterTeacher)) scheduleFilterTeacher = '';
+  const teacherOptionsHtml = filterTeachers.map(t =>
+    `<option value="${escapeAttr(t.name)}" ${scheduleFilterTeacher === t.name ? 'selected' : ''}>${escapeHtml(t.label || t.name)}</option>`
+  ).join('');
 
   const rankA = d.schedule.filter(s => s.rank === 'A').length;
   const rankB = d.schedule.filter(s => s.rank === 'B').length;
@@ -1506,13 +1621,7 @@ function renderSchedule() {
           </label>
           <select id="filterTeacher" onchange="renderSchedule()" style="font-size:12px;padding:2px 6px;background:var(--card);color:var(--text2);border:1px solid var(--border);border-radius:4px;cursor:pointer;">
             <option value="">講師: 全員</option>
-            <option value="中田" ${scheduleFilterTeacher==='中田'?'selected':''}>中田</option>
-            <option value="野沢" ${scheduleFilterTeacher==='野沢'?'selected':''}>野沢</option>
-            <option value="樋口" ${scheduleFilterTeacher==='樋口'?'selected':''}>樋口</option>
-            <option value="保坂" ${scheduleFilterTeacher==='保坂'?'selected':''}>保坂</option>
-            <option value="赤井" ${scheduleFilterTeacher==='赤井'?'selected':''}>赤井</option>
-            <option value="福田" ${scheduleFilterTeacher==='福田'?'selected':''}>福田</option>
-            <option value="澁谷" ${scheduleFilterTeacher==='澁谷'?'selected':''}>澁谷</option>
+            ${teacherOptionsHtml}
           </select>
         </div>
       </div>
@@ -1573,7 +1682,7 @@ function renderSchedule() {
                   return '<span style="color:' + col + ';">' + escapeHtml(n) + '</span>';
                 }).join(', ')
               : '';
-            const teacherNames = s.teachers && s.teachers.length > 0 ? s.teachers.join(', ') : '';
+            const teacherNames = formatTeachers(s);
             const dateShort = s.date.slice(5);
             return `<tr class="${muted} clickable-row${dateStart}" onclick="openScheduleModal(${origIdx})" style="cursor:pointer;${isPast ? 'opacity:0.4;' : ''}">
               <td class="text-left${dateCont}" style="white-space:nowrap;font-weight:500;">${dateShort}(${s.dow})</td>
@@ -1583,7 +1692,7 @@ function renderSchedule() {
               <td>${s.location || ''}</td>
               <td>${s.participants}</td>
               <td>${s.mainTeacher || ''}</td>
-              <td><span class="teacher-names">${teacherNames}</span></td>
+              <td><span class="teacher-names">${escapeHtml(teacherNames)}</span></td>
               <td>${rankBadge}</td>
               <td><input type="number" class="editable-inst-needed" value="${s.instNeeded}" min="0" onblur="updateInstNeeded(${origIdx}, this.value)" onkeydown="if(event.key==='Enter')this.blur()" onclick="event.stopPropagation()"></td>
               <td>${confirmedCount}${confirmedCount !== assigned ? '<span style="color:var(--text3);font-size:10px;">/' + assigned + '</span>' : ''}</td>
@@ -1904,10 +2013,33 @@ function openScheduleFromTimeline(schedIdx, day) {
 function toggleTeacher(schedIdx, name, add) {
   const s = shiftData.schedule[schedIdx];
   if (!s.teachers) s.teachers = [];
+  if (!s.teacherRoles) s.teacherRoles = {};
   if (add) {
     if (!s.teachers.includes(name)) s.teachers.push(name);
+    s.teacherRoles[name] = 'main';
   } else {
     s.teachers = s.teachers.filter(t => t !== name);
+    delete s.teacherRoles[name];
+  }
+  markChanged();
+  afterModalEdit();
+  refreshModal(openScheduleModal, schedIdx);
+}
+
+function cycleTeacherRole(schedIdx, name) {
+  const s = shiftData.schedule[schedIdx];
+  if (!s.teachers) s.teachers = [];
+  if (!s.teacherRoles) s.teacherRoles = {};
+  const isAssigned = s.teachers.includes(name);
+  const role = isAssigned ? teacherRoleOf(s, name) : null;
+  if (!isAssigned) {
+    s.teachers.push(name);
+    s.teacherRoles[name] = 'main';
+  } else if (role === 'main') {
+    s.teacherRoles[name] = 'sub';
+  } else {
+    s.teachers = s.teachers.filter(t => t !== name);
+    delete s.teacherRoles[name];
   }
   markChanged();
   afterModalEdit();
@@ -2179,7 +2311,7 @@ function renderAssignment() {
 
   sorted.forEach((s) => {
     const origIdx = d.schedule.indexOf(s);
-    const teacherNames = s.teachers && s.teachers.length > 0 ? s.teachers.join(', ') : '-';
+    const teacherNames = formatTeachers(s) || '-';
     const assignedTags = (s.assigned || []).map((name, tagIdx) =>
       `<span class="assign-tag">${escapeHtml(name)}<span class="remove-tag" onclick="removeAssigned(${origIdx}, ${tagIdx})">&times;</span></span>`
     ).join('');
@@ -2188,7 +2320,7 @@ function renderAssignment() {
       <td style="white-space:nowrap;font-weight:500;">${s.date}(${s.dow})</td>
       <td style="white-space:nowrap;">${s.start}-${s.end}</td>
       <td class="text-left">${s.company}</td>
-      <td><span class="teacher-names">${teacherNames}</span></td>
+      <td><span class="teacher-names">${escapeHtml(teacherNames)}</span></td>
       <td class="text-left" style="position:relative;" onclick="event.stopPropagation()">
         <div class="assign-tags">
           ${assignedTags}
@@ -2517,7 +2649,7 @@ function buildSuggestRightHtml(d) {
         </div>
         <span class="suggest-stat ${statusCls}" style="font-size:11px;padding:3px 10px;">${statusLabel}</span>
       </div>
-      ${currentTeachers.length > 0 ? `<div class="suggestion-current"><span style="font-size:11px;color:var(--text3);">講師:</span>${currentTeachers.map(n => `<span class="suggestion-teacher-name">${n}</span>`).join('')}</div>` : ''}
+      ${currentTeachers.length > 0 ? `<div class="suggestion-current"><span style="font-size:11px;color:var(--text3);">講師:</span><span class="suggestion-teacher-name">${escapeHtml(formatTeachers(s))}</span></div>` : ''}
       ${currentAssigned.length > 0 ? `<div class="suggestion-current"><span style="font-size:11px;color:var(--text3);">配置済:</span>${currentAssigned.map(n => `<span class="suggestion-current-name">${n}</span>`).join('')}</div>` : ''}
       <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">
         <span style="font-size:11px;color:var(--text3);">候補:</span>
@@ -2572,6 +2704,277 @@ function renderAutoLog() {
     ${todo.length ? `<h3 style="font-size:0.95rem;margin:8px 0;">⚠️ 要対応 (${todo.length}件)</h3>` + todo.map(card).join('') : ''}
     <h3 style="font-size:0.95rem;margin:16px 0 8px;">自動確定の記録 (${done.length}件)</h3>
     ${done.length ? done.map(card).join('') : '<p style="color:var(--text3);font-size:0.85rem;">まだ記録はありません</p>'}
+  </div>`;
+}
+
+// ============================================================
+// Teacher Management
+// ============================================================
+function currentMonthData() {
+  return shiftData && shiftData.months && currentMonthKey ? shiftData.months[currentMonthKey] : null;
+}
+
+function teacherConflictReason(schedIdx, name) {
+  const target = shiftData.schedule[schedIdx];
+  const conflict = shiftData.schedule.find((s, idx) => {
+    if (idx === schedIdx || s.date !== target.date) return false;
+    const isTeacher = Array.isArray(s.teachers) && s.teachers.includes(name);
+    const isInstructor = Array.isArray(s.assigned) && s.assigned.includes(name);
+    return (isTeacher || isInstructor) && timesOverlap(target.start, target.end, s.start, s.end);
+  });
+  if (!conflict) return '';
+  return `同日の別枠（${formatCampTime(conflict.start)}-${formatCampTime(conflict.end)} ${conflict.company || conflict.content || ''}）と重複`;
+}
+
+function evaluateTeacherCandidate(teacher, s, schedIdx) {
+  const conflict = teacherConflictReason(schedIdx, teacher.name);
+  if (conflict) return { ok: false, status: '重複', reason: conflict };
+  if (teacher.avail === 'calendar') {
+    const month = currentMonthData() || {};
+    const busyByTeacher = month.teacherBusy && month.teacherBusy[teacher.name];
+    if (!busyByTeacher) return { ok: true, status: '予定未取得', reason: 'teacherBusy にこの講師のデータがありません' };
+    const intervals = Array.isArray(busyByTeacher[s.date]) ? busyByTeacher[s.date] : [];
+    // その枠自身の Gカレ予定 (同じ会社名の予定) は重なりに数えない: 承諾済み = その Camp に出る予定のため
+    const busy = intervals.find(range => Array.isArray(range) && range.length >= 2 &&
+      !(range[2] && s.company && String(range[2]).normalize('NFKC').includes(String(s.company).normalize('NFKC'))) &&
+      timesOverlap(s.start, s.end, range[0], range[1]));
+    if (busy) {
+      return { ok: false, status: '予定あり', reason: `カレンダー予定 ${formatCampTime(busy[0])}-${formatCampTime(busy[1])} と重複` };
+    }
+    return { ok: true, status: '空き', reason: 'カレンダー予定との重複なし' };
+  }
+  const inst = (shiftData.instructors || []).find(i => i.name === teacher.name);
+  if (!inst) return { ok: true, status: '回答なし', reason: '今月の instructors に同名の人がいません' };
+  const rawAvail = inst.availability && inst.availability[s.date];
+  const kind = availKind(rawAvail);
+  if (!rawAvail || kind === '未回答') return { ok: false, status: '未回答', reason: 'この日の可用性が未回答です' };
+  if (kind === 'NG') return { ok: false, status: 'NG', reason: 'この日の可用性がNGです' };
+  const na = normalizeAvail(rawAvail);
+  if (na && na.timeLimit && timeStrToMin(s.end) > timeStrToMin(na.timeLimit)) {
+    return { ok: false, status: '時間外', reason: `回答は ${na.timeLimit} まで（枠は ${formatCampTime(s.end)} まで）` };
+  }
+  if (!isCandidateAvail(inst, s, shiftData.schedule)) {
+    return { ok: false, status: kind || '不可', reason: '時間帯・場所などの可用性条件に合いません' };
+  }
+  return {
+    ok: true,
+    status: kind === '保留' ? '保留' : (kind || '回答あり'),
+    reason: kind === '保留' ? '可用性は保留です' : '既存の可用性条件を満たしています'
+  };
+}
+
+function assignTeacherRole(schedIdx, name, role) {
+  const s = shiftData.schedule[schedIdx];
+  if (!s.teachers) s.teachers = [];
+  if (!s.teacherRoles) s.teacherRoles = {};
+  if (!s.teachers.includes(name)) s.teachers.push(name);
+  s.teacherRoles[name] = role === 'sub' ? 'sub' : 'main';
+  markChanged();
+  afterModalEdit();
+}
+
+function teacherCount(name, type, role) {
+  return (shiftData.schedule || []).filter(s =>
+    campTypeOf(s) === type &&
+    Array.isArray(s.teachers) &&
+    s.teachers.includes(name) &&
+    teacherRoleOf(s, name) === role
+  ).length;
+}
+
+function updateTeacherGoal(name, type, rawValue) {
+  const month = currentMonthData();
+  if (!month) return;
+  if (!month.teacherGoals) month.teacherGoals = {};
+  if (!month.teacherGoals[name]) month.teacherGoals[name] = {};
+  if (rawValue === '') {
+    delete month.teacherGoals[name][type];
+    if (Object.keys(month.teacherGoals[name]).length === 0) delete month.teacherGoals[name];
+  } else {
+    month.teacherGoals[name][type] = Math.max(0, parseInt(rawValue, 10) || 0);
+  }
+  markChanged();
+  renderTeacherPanel();
+}
+
+function updateTeacherMasterField(index, field, value) {
+  const master = Array.isArray(shiftData.teacherMaster) ? shiftData.teacherMaster : [];
+  if (!master[index]) return;
+  master[index][field] = field === 'active' ? !!value : value;
+  markChanged();
+  renderTeacherPanel();
+  if (field === 'active' || field === 'label') renderSchedule();
+}
+
+function updateTeacherSkill(index, type, value) {
+  const teacher = shiftData.teacherMaster && shiftData.teacherMaster[index];
+  if (!teacher) return;
+  if (!teacher.skills) teacher.skills = {};
+  if (value) teacher.skills[type] = value;
+  else delete teacher.skills[type];
+  markChanged();
+  renderTeacherPanel();
+}
+
+function updateTeacherFocus(index, type, checked) {
+  const teacher = shiftData.teacherMaster && shiftData.teacherMaster[index];
+  if (!teacher) return;
+  if (!Array.isArray(teacher.focus)) teacher.focus = [];
+  if (checked && !teacher.focus.includes(type)) teacher.focus.push(type);
+  if (!checked) teacher.focus = teacher.focus.filter(t => t !== type);
+  markChanged();
+  renderTeacherPanel();
+}
+
+function addTeacherMaster() {
+  const nameInput = document.getElementById('newTeacherName');
+  const labelInput = document.getElementById('newTeacherLabel');
+  const name = nameInput ? nameInput.value.trim() : '';
+  const label = labelInput ? labelInput.value.trim() : '';
+  if (!name) {
+    showToast('名前を入力してください', 'error');
+    if (nameInput) nameInput.focus();
+    return;
+  }
+  if (!Array.isArray(shiftData.teacherMaster)) shiftData.teacherMaster = [];
+  if (shiftData.teacherMaster.some(t => t && t.name === name)) {
+    showToast('同じ名前の講師が登録済みです', 'error');
+    return;
+  }
+  shiftData.teacherMaster.push({
+    name, label: label || name, email: '', tobCol: null, avail: 'shift',
+    skills: {}, focus: [], active: true
+  });
+  markChanged();
+  renderTeacherPanel();
+  renderSchedule();
+}
+
+function renderTeacherCandidateSection() {
+  const master = teacherMasterList(true, false);
+  const targets = (shiftData.schedule || [])
+    .map((s, index) => ({ s, index }))
+    .filter(item => item.s.date >= getTodayStr())   // 過ぎた日は出さない
+    .filter(item => !item.s.teachers || item.s.teachers.length === 0 ||
+      item.s.teachers.every(name => teacherRoleOf(item.s, name) === 'sub'))
+    .sort((a, b) => a.s.date.localeCompare(b.s.date) || (a.s.start || '').localeCompare(b.s.start || ''));
+  if (targets.length === 0) {
+    return '<p style="color:var(--green);font-size:13px;">メイン講師未定の枠はありません。</p>';
+  }
+  return `<div class="teacher-candidate-list">${targets.map(({ s, index }) => {
+    const type = campTypeOf(s);
+    const eligible = master.filter(t => t.skills && t.skills[type]).map(t => ({
+      teacher: t,
+      evaluation: evaluateTeacherCandidate(t, s, index)
+    }));
+    eligible.sort((a, b) => {
+      const af = Array.isArray(a.teacher.focus) && a.teacher.focus.includes(type) ? 0 : 1;
+      const bf = Array.isArray(b.teacher.focus) && b.teacher.focus.includes(type) ? 0 : 1;
+      if (af !== bf) return af - bf;
+      const as = a.teacher.skills[type] === 'main' ? 0 : 1;
+      const bs = b.teacher.skills[type] === 'main' ? 0 : 1;
+      if (as !== bs) return as - bs;
+      return String(a.teacher.label || a.teacher.name).localeCompare(String(b.teacher.label || b.teacher.name), 'ja');
+    });
+    const candidates = eligible.filter(x => x.evaluation.ok);
+    const rejected = eligible.filter(x => !x.evaluation.ok);
+    const candidateHtml = candidates.length ? candidates.map(({ teacher, evaluation }) => {
+      const focus = Array.isArray(teacher.focus) && teacher.focus.includes(type);
+      return `<div class="teacher-candidate-actions" title="${escapeAttr(evaluation.reason)}">
+        <span style="min-width:120px;font-weight:600;">${focus ? '🌱 ' : ''}${escapeHtml(teacher.label || teacher.name)}
+          <span style="font-size:11px;color:var(--text3);">[${escapeHtml(evaluation.status)} / ${teacher.skills[type] === 'main' ? 'メイン可' : '育成中'}]</span>
+        </span>
+        <button type="button" class="teacher-action-btn main" data-name="${encodeURIComponent(teacher.name)}" onclick="assignTeacherRole(${index},decodeURIComponent(this.dataset.name),'main')">メインで入れる</button>
+        <button type="button" class="teacher-action-btn sub" data-name="${encodeURIComponent(teacher.name)}" onclick="assignTeacherRole(${index},decodeURIComponent(this.dataset.name),'sub')">サブで入れる</button>
+      </div>`;
+    }).join('') : '<div style="color:var(--red);font-size:12px;margin-top:8px;">入れられる候補がいません。</div>';
+    const rejectedHtml = rejected.length ? `<details class="teacher-ineligible">
+      <summary>入れない人（${rejected.length}名）</summary>
+      ${rejected.map(({ teacher, evaluation }) =>
+        `<div title="${escapeAttr(evaluation.reason)}">${escapeHtml(teacher.label || teacher.name)} — ${escapeHtml(evaluation.status)}: ${escapeHtml(evaluation.reason)}</div>`
+      ).join('')}
+    </details>` : '';
+    return `<div class="teacher-candidate-card">
+      <div class="teacher-candidate-head"><div>
+        <div style="font-weight:600;">${formatCampDate(s)} ${formatCampTime(s.start)}-${formatCampTime(s.end)}　${escapeHtml(s.company || '')}</div>
+        <div style="font-size:12px;color:var(--text2);">${escapeHtml(s.content || '')} / ${escapeHtml(s.location || '-')} / ${escapeHtml(type)}</div>
+        <div style="font-size:12px;color:var(--purple);">現在: ${escapeHtml(formatTeachers(s) || '未設定')}</div>
+      </div></div>
+      ${candidateHtml}
+      ${rejectedHtml}
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function renderTeacherGoalSection() {
+  const master = teacherMasterList(false, false);
+  const month = currentMonthData() || {};
+  const goals = month.teacherGoals || {};
+  if (master.length === 0) return '<p style="color:var(--text3);">講師マスタが未登録です。</p>';
+  return `<div class="table-wrap"><table class="data-table">
+    <thead><tr><th class="text-left">講師</th>${CAMP_TYPES.map(type => `<th>${type}</th>`).join('')}</tr></thead>
+    <tbody>${master.map(teacher => `<tr>
+      <td class="text-left" style="white-space:nowrap;">${escapeHtml(teacher.label || teacher.name)}${teacher.active === false ? '（無効）' : ''}</td>
+      ${CAMP_TYPES.map(type => {
+        const main = teacherCount(teacher.name, type, 'main');
+        const sub = teacherCount(teacher.name, type, 'sub');
+        const total = main + sub;
+        const hasGoal = goals[teacher.name] && Object.prototype.hasOwnProperty.call(goals[teacher.name], type);
+        const goal = hasGoal ? goals[teacher.name][type] : '';
+        const result = hasGoal
+          ? `<div class="teacher-goal-result ${total >= goal ? 'achieved' : 'pending'}">実績 ${total}/${goal}</div>`
+          : '';
+        return `<td class="teacher-goal-cell">
+          <div style="white-space:nowrap;">メイン ${main} / サブ ${sub}</div>
+          ${result}
+          <label style="font-size:11px;color:var(--text3);">目標
+            <input class="teacher-form-control teacher-goal-input" type="number" min="0" value="${goal}" data-name="${encodeURIComponent(teacher.name)}" data-type="${encodeURIComponent(type)}" onchange="updateTeacherGoal(decodeURIComponent(this.dataset.name),decodeURIComponent(this.dataset.type),this.value)">
+          </label>
+        </td>`;
+      }).join('')}
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+function renderTeacherMasterSection() {
+  const master = teacherMasterList(false, false);
+  const rows = master.map((teacher, index) => `<tr>
+    <td><input class="teacher-form-control" style="width:120px;" value="${escapeAttr(teacher.label || '')}" onchange="updateTeacherMasterField(${index},'label',this.value)"></td>
+    <td><input class="teacher-form-control" style="width:120px;" value="${escapeAttr(teacher.name || '')}" readonly></td>
+    <td><input class="teacher-form-control" type="email" style="width:210px;" value="${escapeAttr(teacher.email || '')}" onchange="updateTeacherMasterField(${index},'email',this.value)"></td>
+    <td><select class="teacher-form-control" onchange="updateTeacherMasterField(${index},'avail',this.value)">
+      <option value="shift" ${teacher.avail !== 'calendar' ? 'selected' : ''}>shift</option>
+      <option value="calendar" ${teacher.avail === 'calendar' ? 'selected' : ''}>calendar</option>
+    </select></td>
+    ${CAMP_TYPES.map(type => `<td><select class="teacher-form-control" data-type="${encodeURIComponent(type)}" aria-label="${escapeAttr(type)}の段階" onchange="updateTeacherSkill(${index},decodeURIComponent(this.dataset.type),this.value)">
+      <option value="" ${!teacher.skills || !teacher.skills[type] ? 'selected' : ''}>―</option>
+      <option value="main" ${teacher.skills && teacher.skills[type] === 'main' ? 'selected' : ''}>メイン可</option>
+      <option value="sub" ${teacher.skills && teacher.skills[type] === 'sub' ? 'selected' : ''}>育成中</option>
+    </select></td>`).join('')}
+    ${CAMP_TYPES.map(type => `<td><label class="teacher-check-label" title="${escapeAttr(type)}を育成で優先"><input type="checkbox" data-type="${encodeURIComponent(type)}" ${Array.isArray(teacher.focus) && teacher.focus.includes(type) ? 'checked' : ''} onchange="updateTeacherFocus(${index},decodeURIComponent(this.dataset.type),this.checked)"></label></td>`).join('')}
+    <td><label class="teacher-check-label"><input type="checkbox" ${teacher.active !== false ? 'checked' : ''} onchange="updateTeacherMasterField(${index},'active',this.checked)"></label></td>
+  </tr>`).join('');
+  return `<div class="table-wrap"><table class="data-table">
+    <thead>
+      <tr><th rowspan="2">表示名</th><th rowspan="2">名前</th><th rowspan="2">メアド</th><th rowspan="2">空き判定</th><th colspan="${CAMP_TYPES.length}">種類ごとの段階</th><th colspan="${CAMP_TYPES.length}">育成で優先</th><th rowspan="2">有効</th></tr>
+      <tr>${CAMP_TYPES.map(t => `<th>${t}</th>`).join('')}${CAMP_TYPES.map(t => `<th>${t}</th>`).join('')}</tr>
+    </thead>
+    <tbody>${rows || `<tr><td colspan="${5 + CAMP_TYPES.length * 2}" style="color:var(--text3);">講師マスタが未登録です。</td></tr>`}</tbody>
+  </table></div>
+  <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-top:12px;">
+    <label style="font-size:12px;color:var(--text2);">名前<br><input id="newTeacherName" class="teacher-form-control" autocomplete="off"></label>
+    <label style="font-size:12px;color:var(--text2);">表示名<br><input id="newTeacherLabel" class="teacher-form-control" autocomplete="off"></label>
+    <button type="button" class="teacher-add-btn" onclick="addTeacherMaster()">行追加</button>
+  </div>`;
+}
+
+function renderTeacherPanel() {
+  const panel = document.getElementById('panel-teachers');
+  if (!panel || !shiftData) return;
+  panel.innerHTML = `<div class="teacher-section-stack">
+    <section class="section"><h2>講師未定の枠と候補</h2>${renderTeacherCandidateSection()}</section>
+    <section class="section"><h2>講師の回数と目標</h2>${renderTeacherGoalSection()}</section>
+    <section class="section"><h2>講師マスタ</h2>${renderTeacherMasterSection()}</section>
   </div>`;
 }
 
@@ -2635,6 +3038,14 @@ function escapeHtml(str) {
   const div = document.createElement('div');
   div.textContent = str;
   return div.innerHTML;
+}
+
+function escapeAttr(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 // ============================================================
@@ -2720,8 +3131,8 @@ document.addEventListener('keydown', function(e) {
     tabs[nextIdx].click();
     tabs[nextIdx].focus();
   }
-  // Alt + 1-7: jump to tab by number
-  if (e.altKey && e.key >= '1' && e.key <= '7') {
+  // Alt + 1-9: jump to tab by number
+  if (e.altKey && e.key >= '1' && e.key <= '9') {
     e.preventDefault();
     const tabs = Array.from(document.querySelectorAll('.tab'));
     const idx = parseInt(e.key, 10) - 1;
@@ -2745,6 +3156,7 @@ function afterModalEdit() {
   renderAssignment();
   renderCalendar();
   renderAvailability();
+  renderTeacherPanel();
 }
 
 // Helper: show modal assign dropdown
@@ -2847,13 +3259,17 @@ function modalRemoveAssigned(schedIdx, tagIdx, reopenFn, ...reopenArgs) {
 // -- Schedule row modal (EDITABLE) --
 function openScheduleModal(schedIdx) {
   const s = shiftData.schedule[schedIdx];
-  const TEACHER_LIST = ['中田', '野沢', '樋口', '保坂', '赤井', '福田', '澁谷', '山本さん'];
   const currentTeachers = s.teachers || [];
-  const teacherTags = TEACHER_LIST.map(name => {
+  const campType = campTypeOf(s);
+  const teacherTags = teacherMasterList(true, true).map(teacher => {
+    const name = teacher.name;
     const isActive = currentTeachers.includes(name);
-    return isActive
-      ? `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 10px;border-radius:4px;border:1px solid var(--green);background:rgba(63,185,80,0.15);color:var(--green);font-size:11px;font-weight:600;cursor:pointer;" onclick="event.stopPropagation();toggleTeacher(${schedIdx},'${name}',false)">${name} &times;</span>`
-      : `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 10px;border-radius:4px;border:1px solid var(--border);background:var(--card);color:var(--text3);font-size:11px;font-weight:600;cursor:pointer;" onclick="event.stopPropagation();toggleTeacher(${schedIdx},'${name}',true)">+ ${name}</span>`;
+    const role = isActive ? teacherRoleOf(s, name) : '';
+    const hasSkill = !!(teacher.skills && teacher.skills[campType]);
+    const className = `teacher-role-tag${role ? ' ' + role : ''}${hasSkill ? '' : ' skill-missing'}`;
+    const roleText = role === 'main' ? ' メ' : role === 'sub' ? ' サ' : '';
+    const title = hasSkill ? '未設定 → メイン → サブ → 未設定' : 'この種類の登録なし';
+    return `<button type="button" class="${className}" data-name="${encodeURIComponent(name)}" title="${escapeAttr(title)}" onclick="event.stopPropagation();cycleTeacherRole(${schedIdx},decodeURIComponent(this.dataset.name))">${isActive ? '' : '+ '}${escapeHtml(teacher.label || name)}${roleText}</button>`;
   }).join(' ');
   const rankLabel = s.rank === 'A' ? 'A（超絶募集）' : s.rank === 'B' ? 'B（とても募集）' : '-（ワンオペ）';
 
@@ -3049,7 +3465,7 @@ function openContactModal(instIdx) {
 // -- Assignment row modal (EDITABLE) --
 function openAssignmentModal(schedIdx) {
   const s = shiftData.schedule[schedIdx];
-  const teacherNames = s.teachers && s.teachers.length > 0 ? s.teachers.join(', ') : '-';
+  const teacherNames = formatTeachers(s) || '-';
 
   // Build assigned tags (removable)
   const assignedTags = (s.assigned || []).map((name, tagIdx) =>
@@ -3210,7 +3626,7 @@ function openCalendarDayModal(day) {
     const left = col * colWidth + 1;
     const width = colWidth - 1;
 
-    const teacherNames = s.teachers && s.teachers.length > 0 ? s.teachers.join(', ') : '';
+    const teacherNames = formatTeachers(s);
     const assignedNames = s.assigned && s.assigned.length > 0 ? s.assigned.map(n => `<span class="timeline-event-tag">${n}</span>`).join('') : '';
 
     eventsHtml += `<div class="timeline-event ${colorClass}" style="top:${top}px;height:${height}px;left:${left}%;width:${width}%;"
@@ -3328,24 +3744,17 @@ function buildSheet1ExportData() {
     const isSingle = sessions.length === 1;
     const lines = sessions.map((s, i) => {
       const prefix = isSingle ? '' : (CIRCLE_NUMS[i] || (i+1) + '.');
-      // ★赤井が講師(teachers)の場合は「赤井講師」を残す/付与 (SKILL: 赤井のみ・冪等)。
-      //   他の社員講師(樋口/野沢/中田等)は備考(=インストラクター欄)には出さない。
-      const akaiKoushi = (s.teachers || []).includes('赤井');
-      let text;
-      if (!s.assigned || s.assigned.length === 0) {
-        // 未配置: 赤井講師なら「赤井講師」、 instNeeded=0なら「なし」、 それ以外は空(未配置)
-        if (akaiKoushi) text = '赤井講師';
-        else if (!s.instNeeded || s.instNeeded === 0) text = 'なし';
-        else text = '';
-      } else {
-        const ic = s.instConfirm || {};
-        const names = s.assigned
-          .filter(n => ic[n] !== 'NG')
-          .map(n => (ic[n] === 'OK') ? n : n + '？');
-        const joined = names.length > 0 ? names.join('+') : 'なし';
-        // 赤井が講師 かつ assigned に赤井がいない場合のみ「赤井講師+」を前置
-        text = (akaiKoushi && !s.assigned.includes('赤井')) ? ('赤井講師+' + joined) : joined;
-      }
+      // 備考 = 講師表記 (赤井 + toB に列の無い講師。「〇〇講師」/「〇〇講師(ｻﾌﾞ)」) + インストラクター。
+      //   中田/野沢/樋口/島野/保坂 は備考(=インストラクター欄)には出さない。shift_sheet_writeback.py の label() と同じ作り方 (2026-12-15)
+      const ic = s.instConfirm || {};
+      const parts = [];
+      if ((s.teachers || []).includes('赤井')) parts.push(teacherSapoLabel(s, '赤井'));
+      parts.push(...sapoTeacherLabels(s));
+      (s.assigned || []).forEach(n => {
+        if (ic[n] === 'NG' || (s.teachers || []).includes(n)) return;
+        parts.push(ic[n] === 'OK' ? n : n + '？');
+      });
+      const text = parts.length ? parts.join('+') : ((!s.instNeeded || s.instNeeded === 0) ? 'なし' : '');
       return prefix + text;
     });
     result.push({ date, cellValue: lines.join('\n'), sessionCount: sessions.length, checked: true });
@@ -3451,7 +3860,7 @@ function buildSheet2ExportData(sheetRows, targetMonthNum) {
       const ic = s.instConfirm || {};
       // 赤井列: 講師なら◯(確定)、インストラクターならinstConfirm依存、どちらでもない→ー
       if (s.teachers && s.teachers.includes('赤井')) {
-        newR = '◯';
+        newR = teacherRoleOf(s, '赤井') === 'sub' ? '◯ｻﾌﾞ' : '◯';
       } else if (s.assigned && s.assigned.includes('赤井')) {
         const st = ic['赤井'];
         if (st === 'OK') newR = '◯';
@@ -3460,15 +3869,20 @@ function buildSheet2ExportData(sheetRows, targetMonthNum) {
       } else {
         newR = 'ー';
       }
-      // ｻﾎﾟ列
-      if (!s.instNeeded || s.instNeeded === 0) {
-        newS = 'ー';
-      } else {
-        const others = (s.assigned || [])
-          .filter(n => n !== '赤井')
-          .filter(n => ic[n] !== 'NG');
-        if (others.length === 0) newS = '';
-        else newS = others.map(n => ic[n] === 'OK' ? n : n + '？').join('+');
+      // ｻﾎﾟ列 = 列の無い講師の表記 (福田講師 / 福田講師(ｻﾌﾞ)) + インストラクター。shift_sheet_writeback.py の sup_core と同じ (2026-12-15)
+      //   以前は講師表記を入れずにインストラクター名だけで上書きしていた (「山本講師」「もよ講師」が書き出しで消えた)
+      const tLabels = sapoTeacherLabels(s);
+      const others = (s.assigned || [])
+        .filter(n => n !== '赤井' && !(s.teachers || []).includes(n))
+        .filter(n => ic[n] !== 'NG')
+        .map(n => ic[n] === 'OK' ? n : n + '？');
+      const core = tLabels.concat(others);
+      newS = core.length ? core.join('+') : ((!s.instNeeded || s.instNeeded === 0) ? 'ー' : '');
+      // 保護: インストラクター配置がダッシュに無く、スプシに手入力がある枠は手入力を残す (講師表記だけ入れ替える)
+      const noAssign = !(s.assigned || []).some(n => n !== '赤井');
+      if (noAssign && currentS && currentS !== 'ー') {
+        const manual = currentS.split('+').map(x => x.trim()).filter(x => x && x !== 'ー' && !SAPO_TEACHER_RE.test(x));
+        newS = tLabels.length ? tLabels.concat(manual).join('+') : currentS;
       }
     }
     const rChanged = newR !== currentR;
@@ -3564,16 +3978,16 @@ async function openExportModal() {
       <div style="padding:40px;text-align:center;color:var(--text2);">読込中...</div>
     </div>
     <div class="export-modal-footer" style="position:sticky;bottom:0;background:var(--card);z-index:5;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 28px;border-top:1px solid var(--border-light);">
-      <div style="font-size:11px;color:var(--text3);">Esc 閉じる / Alt+S 書き出し / Tab で項目移動</div>
+      <div style="font-size:11px;color:var(--text3);">Esc 閉じる / Alt&S 書き出し / Tab で項目移動</div>
       <div style="display:flex;gap:8px;">
         <button id="exportCancelBtn" onclick="closeExportModal()" style="padding:8px 16px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;cursor:pointer;font-size:13px;">キャンセル (Esc)</button>
-        <button id="exportConfirmBtn" onclick="confirmExport()" disabled style="padding:8px 18px;background:var(--blue);color:#fff;border:none;border-radius:6px;cursor:pointer;opacity:0.45;font-size:13px;font-weight:600;">この内容で書き出す (Alt+S)</button>
+        <button id="exportConfirmBtn" onclick="confirmExport()" disabled style="padding:8px 18px;background:var(--blue);color:#fff;border:none;border-radius:6px;cursor:pointer;opacity:0.45;font-size:13px;font-weight:600;">この内容で書き出す (Alt&S)</button>
       </div>
     </div>
   </div>`;
   document.body.appendChild(wrap);
 
-  // キーハンドラ: Esc閉じる / Alt+S確定 / Tab循環 (focus trap)
+  // キーハンドラ: Esc閉じる / Alt&S確定 / Tab循環 (focus trap)
   _exportKeydownHandler = (e) => {
     if (e.key === 'Escape') { e.preventDefault(); closeExportModal(); return; }
     if (e.altKey && (e.key === 's' || e.key === 'S')) {
@@ -3800,7 +4214,7 @@ function renderExportBody() {
   if (btn) {
     btn.disabled = totalChecked === 0;
     btn.style.opacity = totalChecked === 0 ? '0.45' : '1';
-    btn.textContent = totalChecked === 0 ? '書き出し対象なし (Alt+S)' : `この内容で書き出す (${totalChecked}件) (Alt+S)`;
+    btn.textContent = totalChecked === 0 ? '書き出し対象なし (Alt&S)' : `この内容で書き出す (${totalChecked}件) (Alt&S)`;
   }
 }
 
@@ -3870,8 +4284,8 @@ async function confirmExport() {
 // ============================================================
 window.DASHBOARD_SHORTCUTS = [
   { section: 'タブ切替', items: [
-    { keys: 'Alt+1〜7', desc: '各タブへ直接切替 (スケジュール/可用性/連絡進捗/配置設定/カレンダー/配置提案/更新履歴)' },
-    { keys: 'Alt+↑/↓', desc: '前後のタブに順送り' },
+    { keys: 'Alt&1〜9', desc: '各タブへ直接切替 (スケジュール/可用性/連絡進捗/配置設定/カレンダー/配置提案/更新履歴/自動対応/講師)' },
+    { keys: 'Alt&↑/↓', desc: '前後のタブに順送り' },
   ]},
   { section: 'ナビゲーション', items: [
     { keys: 'G → 1', desc: 'NozaBoard へ移動' },
