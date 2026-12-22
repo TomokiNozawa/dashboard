@@ -1120,16 +1120,28 @@ function apiHeaders() {
   };
 }
 
+// contents API は 1MB を超えるファイルの content を空で返す (2026-12-22 shift-data.json が 1.13MB になり読み込み失敗)。
+// 空の時は blobs API (100MB まで) から同じ sha の中身を取る
+async function _contentText(json) {
+  let b64 = String(json.content || '').replace(/\n/g, '');
+  if (!b64) {
+    const r = await fetch(`${API_BASE}/repos/${REPO}/git/blobs/${json.sha}`, { headers: apiHeaders(), cache: 'no-store' });
+    if (!r.ok) throw new Error(`API error ${r.status} (blob)`);
+    b64 = String((await r.json()).content || '').replace(/\n/g, '');
+  }
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder('utf-8').decode(bytes);
+}
+
 async function loadData() {
   const url = `${API_BASE}/repos/${REPO}/contents/${FILE_PATH}?t=${Date.now()}`;
   const resp = await fetch(url, { headers: apiHeaders(), cache: 'no-store' });
   if (!resp.ok) throw new Error(`API error ${resp.status}`);
   const json = await resp.json();
   fileSha = json.sha;
-  const binary = atob(json.content.replace(/\n/g, ''));
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  const decoded = new TextDecoder('utf-8').decode(bytes);
+  const decoded = await _contentText(json);
   shiftData = JSON.parse(decoded);
   baseData = JSON.parse(decoded);
   if (shiftData.months) {
@@ -1313,10 +1325,7 @@ async function _fetchRemote() {
   const resp = await fetch(url, { headers: apiHeaders(), cache: 'no-store' });
   if (!resp.ok) throw new Error(`API error ${resp.status}`);
   const json = await resp.json();
-  const binary = atob(json.content.replace(/\n/g, ''));
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return { sha: json.sha, data: JSON.parse(new TextDecoder('utf-8').decode(bytes)) };
+  return { sha: json.sha, data: JSON.parse(await _contentText(json)) };
 }
 
 async function mergeWithRemoteAndSave(mine, attempt = 0) {
