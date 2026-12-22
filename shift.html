@@ -549,9 +549,15 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .schedule-table tr.cand-active-row td { background: rgba(88,166,255,0.16) !important; }
 .cand-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 1050; background: rgba(0,0,0,0.3); display: flex; justify-content: flex-end; }
 .cand-pop {
-  width: min(600px, 100vw); height: 100%; display: flex; flex-direction: column;
+  width: min(var(--cand-w, 760px), 100vw); height: 100%; display: flex; flex-direction: column;
   background: var(--card); border-left: 1px solid var(--border); box-shadow: -8px 0 32px rgba(0,0,0,0.45);
 }
+/* 左端のつまみ: ドラッグで幅を変える (ダブルクリックで元の幅、←→キーでも動かせる)。幅は端末に覚える */
+.cand-resizer { position: relative; flex: 0 0 12px; margin-right: -6px; z-index: 1; height: 100%; cursor: col-resize; touch-action: none; background: transparent; }
+.cand-resizer::after { content: ''; position: absolute; top: 50%; left: 4px; width: 4px; height: 56px; margin-top: -28px; border-radius: 2px; background: var(--border); transition: background 0.15s; }
+.cand-resizer:hover::after, .cand-resizer:focus-visible::after, .cand-resizer.is-drag::after { background: var(--blue); }
+.cand-resizer:focus-visible { outline: none; }
+body.cand-resizing { cursor: col-resize; user-select: none; }
 .cand-pop-head { display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; padding: 16px 16px 10px; border-bottom: 1px solid var(--border-light); }
 .cand-pop-title { font-size: 15px; font-weight: 700; color: var(--text); line-height: 1.4; }
 .cand-pop-sub { font-size: 12px; color: var(--text2); line-height: 1.6; margin-top: 2px; }
@@ -726,6 +732,7 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
   }
   /* ── 候補パネル: 画面下からせり上がる (ボトムナビより手前) ── */
   .cand-overlay { z-index: 10000; align-items: flex-end; }
+  .cand-resizer { display: none; }
   .cand-pop {
     width: 100%; height: auto; max-height: 84vh; border-left: none; border-top: 1px solid var(--border);
     border-radius: 12px 12px 0 0; box-shadow: 0 -8px 32px rgba(0,0,0,0.45); padding-bottom: env(safe-area-inset-bottom);
@@ -3141,6 +3148,50 @@ function candMarkActiveRow(idx) {
   return tr;
 }
 
+// 候補パネルの幅 (PC のみ)。ドラッグ・左右キーで変え、端末 (localStorage) に覚える
+const CAND_W_KEY = 'shiftCandWidth', CAND_W_DEFAULT = 760, CAND_W_MIN = 420;
+function candClampWidth(w) {
+  const max = Math.max(CAND_W_MIN, window.innerWidth - 80);
+  return Math.round(Math.min(max, Math.max(CAND_W_MIN, w)));
+}
+function candApplyWidth(ov, w, save) {
+  const v = candClampWidth(w);
+  ov.style.setProperty('--cand-w', v + 'px');
+  const h = ov.querySelector('.cand-resizer');
+  if (h) { h.setAttribute('aria-valuenow', v); h.setAttribute('aria-valuemin', CAND_W_MIN); h.setAttribute('aria-valuemax', candClampWidth(99999)); }
+  if (save) { try { localStorage.setItem(CAND_W_KEY, String(v)); } catch (e) {} }
+  return v;
+}
+function candInitResizer(ov) {
+  const h = ov.querySelector('.cand-resizer');
+  let saved = NaN;
+  try { saved = parseInt(localStorage.getItem(CAND_W_KEY), 10); } catch (e) {}
+  let cur = candApplyWidth(ov, saved > 0 ? saved : CAND_W_DEFAULT, false);
+  let drag = false;
+  h.addEventListener('pointerdown', e => {
+    drag = true; h.classList.add('is-drag'); document.body.classList.add('cand-resizing');
+    try { h.setPointerCapture(e.pointerId); } catch (err) {}
+    e.preventDefault();
+  });
+  h.addEventListener('pointermove', e => { if (drag) cur = candApplyWidth(ov, window.innerWidth - e.clientX, false); });
+  const end = () => {
+    if (!drag) return;
+    drag = false; h.classList.remove('is-drag'); document.body.classList.remove('cand-resizing');
+    ov._dragEndAt = Date.now();
+    cur = candApplyWidth(ov, cur, true);
+  };
+  h.addEventListener('pointerup', end);
+  h.addEventListener('pointercancel', end);
+  h.addEventListener('click', e => e.stopPropagation());
+  h.addEventListener('dblclick', e => { e.stopPropagation(); cur = candApplyWidth(ov, CAND_W_DEFAULT, true); });
+  h.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home') return;
+    e.preventDefault(); e.stopPropagation();
+    cur = candApplyWidth(ov, e.key === 'Home' ? CAND_W_DEFAULT : cur + (e.key === 'ArrowLeft' ? 40 : -40), true);
+  });
+  window.addEventListener('resize', () => { if (document.body.contains(ov)) cur = candApplyWidth(ov, cur, false); });
+}
+
 function openCandPopover(schedIdx) {
   if (!shiftData.schedule[schedIdx]) return;
   let ov = document.getElementById('candOverlay');
@@ -3149,9 +3200,12 @@ function openCandPopover(schedIdx) {
     ov.id = 'candOverlay';
     ov.className = 'cand-overlay';
     // tabindex=-1: パネル内の余白をクリックしてもフォーカスが外へ逃げない (キー操作を続けられる)
-    ov.innerHTML = '<div class="cand-pop" id="candPop" role="dialog" aria-modal="true" aria-label="インストラクター候補" tabindex="-1"></div>';
-    ov.addEventListener('click', e => { if (e.target === ov) closeCandPopover(); });
+    ov.innerHTML = '<div class="cand-resizer" id="candResizer" role="separator" aria-orientation="vertical" aria-label="候補パネルの幅 (ドラッグ、または左右キーで変更。ダブルクリックで元に戻す)" tabindex="0"></div>'
+      + '<div class="cand-pop" id="candPop" role="dialog" aria-modal="true" aria-label="インストラクター候補" tabindex="-1"></div>';
+    // 幅のドラッグを背景の上で離した直後の click では閉じない
+    ov.addEventListener('click', e => { if (e.target === ov && Date.now() - (ov._dragEndAt || 0) > 400) closeCandPopover(); });
     document.body.appendChild(ov);
+    candInitResizer(ov);
   }
   candPop = { schedIdx };
   candMsg = '';
