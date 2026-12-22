@@ -566,6 +566,7 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .cand-chip-ok { background: rgba(63,185,80,0.15); color: var(--green); }
 .cand-msg { padding: 6px 10px; border-radius: 6px; font-size: 12px; line-height: 1.5; background: rgba(240,136,62,0.14); color: var(--orange); border: 1px solid rgba(240,136,62,0.4); }
 .cand-list { display: flex; flex-direction: column; gap: 4px; }
+.cand-list > * { flex-shrink: 0; }  /* 高さ固定のパネル内で行が縮んで重ならないように (注意が多い人は行が高くなる) */
 .cand-group-label { font-size: 11px; font-weight: 600; color: var(--text3); letter-spacing: 0.05em; padding: 10px 2px 2px; }
 .cand-empty { font-size: 12px; color: var(--text3); padding: 8px 2px; line-height: 1.6; }
 .cand-row {
@@ -2915,6 +2916,10 @@ function candCalNotes(name, s, sameDay) {
     if (e1 <= s0 && s0 - e1 <= CAND_CAL_NEAR_MIN) out.near.push(Object.assign(item, { side: '前', gap: s0 - e1 }));
     else if (e0 >= s1 && e0 - s1 <= CAND_CAL_NEAR_MIN) out.near.push(Object.assign(item, { side: '後', gap: e0 - s1 }));
   });
+  // 前後の予定は、いちばん近い1件ずつ + 東京以外のものだけ出す (全部出すと行が長くなりすぎる)
+  const nearest = side => out.near.filter(x => x.side === side).sort((a, b) => a.gap - b.gap || (a.rs === 'none') - (b.rs === 'none'))[0];
+  const keep = [nearest('前'), nearest('後')];
+  out.near = out.near.filter(x => keep.includes(x) || (x.area && x.rs !== 'none'));
   [[-1, '前日'], [1, '翌日']].forEach(([diff, label]) => {
     const d = candShiftDate(s.date, diff);
     const seen = new Set();
