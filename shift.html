@@ -591,6 +591,9 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .cand-detail .cand-note { color: var(--yellow); }
 .cand-detail .cand-warn { color: var(--orange); font-weight: 600; }
 .cand-detail .cand-same { color: var(--text2); }
+.cand-detail .cand-cal { color: var(--text2); overflow-wrap: anywhere; }
+.cand-detail .cand-cal-faint { color: var(--text3); overflow-wrap: anywhere; }
+.cand-detail .cand-trip { color: var(--purple, #bc8cff); font-weight: 600; overflow-wrap: anywhere; }
 .cand-detail .cand-st-ok { color: var(--green); font-weight: 600; }
 .cand-detail .cand-st-wait { color: var(--yellow); font-weight: 600; }
 .cand-detail .cand-st-yet { color: var(--text2); font-weight: 600; }
@@ -1224,7 +1227,7 @@ async function reloadData() {
 const MERGE_FIELD_LABEL = {
   assigned: '配置', instConfirm: '確認状況', instConfirmNote: '確認メモ', availability: '可用性',
   instNeeded: '必要人数', teachers: '講師', teacherRoles: '講師役割',
-  teacherMaster: '講師マスタ', teacherBusy: '講師予定', note: 'メモ', notes: 'メモ', rank: 'ランク',
+  teacherMaster: '講師マスタ', teacherBusy: '講師予定', peopleBusy: 'Gカレ予定', note: 'メモ', notes: 'メモ', rank: 'ランク',
   confirmed: '確定', replied: '回答', contacted: '連絡', start: '開始', end: '終了', content: '内容',
   location: '場所', company: '会社', emails: 'メアド',
 };
@@ -2875,6 +2878,59 @@ function candSameDay(name, s) {
   }).filter(Boolean).sort((x, y) => timeStrToMin(x.o.start) - timeStrToMin(y.o.start));
 }
 
+// Gカレの既存予定との兼ね合い (months[M].peopleBusy = {名前: {日付: [[start, end, 件名, 回答, 場所, 地域]]}})
+//   over = 枠と時間が重なる / near = 前後 CAND_CAL_NEAR_MIN 分以内 / trips = 前日・翌日に東京以外
+//   回答: yes・maybe = 承諾/仮承諾/自分の予定、none = 未回答の招待 (薄く出す)。その枠自身・同日の別枠 (別に出している) の予定は除く
+const CAND_CAL_NEAR_MIN = 120;
+const CAND_DOW = ['日', '月', '火', '水', '木', '金', '土'];
+function candShiftDate(dateStr, diff) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + diff);
+  const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  return { iso, label: `${iso.slice(5, 7)}/${iso.slice(8, 10)}(${CAND_DOW[dt.getDay()]})` };
+}
+function candCalNotes(name, s, sameDay) {
+  const month = currentMonthData() || {};
+  const pb = month.peopleBusy && month.peopleBusy[name];
+  if (!pb) return { unknown: true, over: [], near: [], trips: [] };
+  const nk = x => String(x || '').normalize('NFKC');
+  const known = [s].concat((sameDay || []).map(x => x.o)).map(o => nk(o.company)).filter(Boolean);
+  const out = { unknown: false, over: [], near: [], trips: [] };
+  const s0 = timeStrToMin(s.start), s1 = timeStrToMin(s.end);
+  (Array.isArray(pb[s.date]) ? pb[s.date] : []).forEach(ev => {
+    const [st, en, title, rs, loc, area] = ev;
+    if (known.some(c => nk(title).includes(c))) return;
+    const item = { st, en, title: title || '予定あり', rs: rs || 'yes', loc: loc || '', area: area || '', allDay: st === '00:00' && en === '23:59' };
+    if (timesOverlap(s.start, s.end, st, en)) { out.over.push(item); return; }
+    const e0 = timeStrToMin(st), e1 = timeStrToMin(en);
+    if (e1 <= s0 && s0 - e1 <= CAND_CAL_NEAR_MIN) out.near.push(Object.assign(item, { side: '前', gap: s0 - e1 }));
+    else if (e0 >= s1 && e0 - s1 <= CAND_CAL_NEAR_MIN) out.near.push(Object.assign(item, { side: '後', gap: e0 - s1 }));
+  });
+  [[-1, '前日'], [1, '翌日']].forEach(([diff, label]) => {
+    const d = candShiftDate(s.date, diff);
+    const seen = new Set();
+    (Array.isArray(pb[d.iso]) ? pb[d.iso] : []).forEach(ev => {
+      const area = ev[5];
+      if (!area || seen.has(area + '|' + (ev[3] || 'yes'))) return;
+      seen.add(area + '|' + (ev[3] || 'yes'));
+      out.trips.push({ label, date: d.label, area, st: ev[0], en: ev[1], title: ev[2] || '予定あり', rs: ev[3] || 'yes' });
+    });
+    // ダッシュボード上の配置・講師で東京以外の枠 (Gカレにまだ無くても出す)
+    shiftData.schedule.filter(o => o.date === d.iso && locKind(o.location) !== 'online' && locRegion(o.location) !== '首都圏').forEach(o => {
+      const c = o.instConfirm || {};
+      const on = (o.teachers || []).includes(name) || ((o.assigned || []).includes(name) && c[name] !== 'NG');
+      if (!on || out.trips.some(t => t.label === label && nk(t.title).includes(nk(o.company)))) return;
+      out.trips.push({ label, date: d.label, area: o.location, st: o.start, en: o.end, title: `${o.company} ${o.content || ''}`.trim(), rs: 'yes' });
+    });
+  });
+  return out;
+}
+function candCalText(x) {
+  const time = x.allDay ? '終日' : `${x.st}-${x.en}`;
+  const where = x.area && !String(x.title).includes(x.area) ? ` @${x.area}` : '';
+  return `${time} ${x.title}${where}`;
+}
+
 // a の後に b。移動・切り替えの時間が足りなければ説明、足りていれば null (shift_feasibility.check_pair と同じ基準)
 function candTravelIssue(a, b) {
   const gap = timeStrToMin(b.start) - timeStrToMin(a.end);
@@ -2918,6 +2974,10 @@ function buildCandidates(schedIdx) {
       const issue = candTravelIssue(oFirst ? o : s, oFirst ? s : o);
       if (issue) row.warns.push(issue);
     });
+    row.cal = candCalNotes(name, s, row.sameDay);
+    // Gカレで承諾済みの予定と重なる・直前直後に東京以外の予定がある人は「要確認」に回す (配置はできる)
+    row.calWarn = row.cal.over.some(x => x.rs !== 'none') || row.cal.near.some(x => x.rs !== 'none' && x.area);
+    if (row.calWarn && row.group === 'ok') row.group = 'check';
     if (assigned.includes(name)) { row.group = 'assigned'; row.status = confirm[name] || '未'; }
     else if (row.hard) row.group = 'no';
     else if (row.warns.length && row.group === 'ok') row.group = 'check';
@@ -2927,6 +2987,7 @@ function buildCandidates(schedIdx) {
   assigned.filter(n => !rows.some(r => r.name === n)).forEach(n => rows.push({
     name: n, order: 999, avail: null, hasInst: false, level: 'ok', group: 'assigned', status: confirm[n] || '未',
     reasons: ['名簿外'], stats: stats[n] || zero, sameDay: candSameDay(n, s), warns: [], hard: '', raw: '',
+    cal: candCalNotes(n, s, candSameDay(n, s)),
   }));
   const byCount = (a, b) => a.stats.total - b.stats.total || a.order - b.order;
   return {
@@ -2960,6 +3021,16 @@ function candRowHtml(schedIdx, r, kind) {
     details.push(`<span class="cand-same">同日 ${escapeHtml(o.start)}-${escapeHtml(o.end)} ${escapeHtml(o.company)}${o.location ? ' @' + escapeHtml(o.location) : ''}${teacher ? ' (講師)' : ''}</span>`);
   });
   r.warns.forEach(w => details.push(`<span class="cand-warn">⚠ ${escapeHtml(w)}</span>`));
+  const cal = r.cal || { over: [], near: [], trips: [] };
+  cal.over.forEach(x => details.push(x.rs === 'none'
+    ? `<span class="cand-cal-faint">招待あり(未回答) ${escapeHtml(candCalText(x))}</span>`
+    : `<span class="cand-warn">⚠ Gカレ重なり ${escapeHtml(candCalText(x))}${x.rs === 'maybe' ? ' (仮承諾)' : ''}</span>`));
+  cal.near.forEach(x => {
+    const cls = x.rs === 'none' ? 'cand-cal-faint' : (x.area ? 'cand-warn' : 'cand-cal');
+    details.push(`<span class="${cls}">${x.rs !== 'none' && x.area ? '⚠ ' : ''}${x.side} ${escapeHtml(candCalText(x))} (間${x.gap}分)${x.rs === 'none' ? ' 未回答' : ''}</span>`);
+  });
+  cal.trips.forEach(t => details.push(`<span class="${t.rs === 'none' ? 'cand-cal-faint' : 'cand-trip'}">${t.label} ${escapeHtml(t.date)} ${escapeHtml(t.area)}（${escapeHtml(t.title)}）${t.rs === 'none' ? ' 未回答' : ''}</span>`));
+  if (cal.unknown && r.hasInst) details.push('<span class="cand-cal-faint">Gカレ未取得</span>');
   if (r.raw) details.push(`<span class="cand-raw">「${escapeHtml(r.raw)}」</span>`);
   const disabled = kind !== 'assigned' && r.hard ? ' disabled' : '';
   const act = kind === 'assigned' ? '配置から外す' : '配置する';
